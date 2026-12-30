@@ -2,7 +2,9 @@ package com.bookorbit.app
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -73,6 +75,23 @@ fun AuthenticatedApp(user: AuthUser, onSignOut: () -> Unit) {
         composable(AppRoutes.PLAYER) {
             PlayerScreen(onBack = dropUnlessResumed { navController.popBackStack() })
         }
+    }
+
+    // After NavHost, so its graph is set by the time this effect navigates.
+    val launchTarget by PendingLaunch.target.collectAsStateWithLifecycle()
+    LaunchedEffect(launchTarget) {
+        val target = launchTarget ?: return@LaunchedEffect
+        val route = when (target.mode) {
+            LaunchTarget.Mode.READ -> AppRoutes.reader(target.bookId)
+            LaunchTarget.Mode.PDF -> AppRoutes.pdf(target.bookId)
+            LaunchTarget.Mode.COMIC -> AppRoutes.comic(target.bookId)
+            LaunchTarget.Mode.LISTEN -> {
+                playerVm.loadAndPlay(target.bookId)
+                AppRoutes.PLAYER
+            }
+        }
+        navController.navigate(route) { popUpTo(AppRoutes.MAIN) }
+        PendingLaunch.consumed(target)
     }
 }
 

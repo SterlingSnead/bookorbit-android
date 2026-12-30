@@ -1,5 +1,6 @@
 package com.bookorbit.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -27,6 +28,8 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Only on a fresh start: a recreated activity still carries the intent it was first opened with.
+        if (savedInstanceState == null) PendingLaunch.offer(LaunchTarget.from(intent))
         setContent {
             val themeVm: ThemeViewModel = hiltViewModel()
             val mode by themeVm.themeMode.collectAsStateWithLifecycle()
@@ -54,5 +57,11 @@ class MainActivity : FragmentActivity() {
                 BookOrbitApp()
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        PendingLaunch.offer(LaunchTarget.from(intent))
     }
 }
