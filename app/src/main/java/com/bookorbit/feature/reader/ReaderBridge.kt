@@ -40,6 +40,12 @@ sealed interface ReaderEvent {
         val cfi: String?,
         val fraction: Double?,
         val chapterTitle: String?,
+        /** The printed page number, when the book carries a page list. */
+        val pageLabel: String? = null,
+        /** A 1-based position and count that don't depend on text size. */
+        val location: Int? = null,
+        val locationTotal: Int? = null,
+        val minutesLeft: Int? = null,
     ) : ReaderEvent
     data class Error(val message: String) : ReaderEvent
 
@@ -103,6 +109,10 @@ object ReaderBridge {
                 cfi = obj["cfi"]?.jsonPrimitive?.contentOrNull,
                 fraction = obj["fraction"]?.jsonPrimitive?.doubleOrNull,
                 chapterTitle = obj["chapterTitle"]?.jsonPrimitive?.contentOrNull,
+                pageLabel = obj["pageLabel"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
+                location = obj["locationNumber"]?.jsonPrimitive?.intOrNull,
+                locationTotal = obj["locationTotal"]?.jsonPrimitive?.intOrNull,
+                minutesLeft = obj["minutesLeft"]?.jsonPrimitive?.intOrNull,
             )
             "error" -> ReaderEvent.Error(obj["message"]?.jsonPrimitive?.contentOrNull ?: "Reader error")
             "tap" -> obj["x"]?.jsonPrimitive?.doubleOrNull?.let { ReaderEvent.Tap(it) }

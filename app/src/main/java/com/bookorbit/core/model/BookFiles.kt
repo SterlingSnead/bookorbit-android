@@ -99,6 +99,17 @@ object BookFiles {
         return ReadingTarget.None
     }
 
+    /** The same choice from a list card, which carries files but not the whole book. */
+    fun readingTarget(files: List<BookFileRef>): ReadingTarget {
+        val ordered = files.sortedByDescending { it.role == "primary" }
+        ordered.firstOrNull { isReadableEbook(it.format) }?.let { return ReadingTarget.Foliate(it) }
+        ordered.firstOrNull { isComicServerPaged(it.format) }?.let { return ReadingTarget.Comic(it) }
+        ordered.firstOrNull { isPdfFormat(it.format) }?.let { return ReadingTarget.Pdf(it) }
+        return ReadingTarget.None
+    }
+
+    fun hasAudio(files: List<BookFileRef>): Boolean = files.any { it.format?.lowercase() in AUDIO_FORMATS }
+
     /** Files to persist for offline use: all audio files, else the primary/first non-audio file. */
     fun downloadableFiles(book: BookDetail): List<BookFileRef> {
         if (isAudiobook(book)) return audioFiles(book)
