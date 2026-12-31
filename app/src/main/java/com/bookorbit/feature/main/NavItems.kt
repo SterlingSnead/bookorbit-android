@@ -7,6 +7,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocalLibrary
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Search
@@ -14,9 +15,16 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.bookorbit.R
 import com.bookorbit.core.model.AuthUser
+import com.bookorbit.feature.requests.RequestAccess
 
 /** Server permission required to see / use the Book Dock. */
 const val BOOK_DOCK_PERMISSION = "book_dock_access"
+
+/** Items this account has no access to, which are neither shown nor offered. */
+fun AuthUser.hiddenNavItems(): Set<NavItem> = buildSet {
+    if (!canUseBookDrop()) add(NavItem.BOOK_DROP)
+    if (!RequestAccess.of(this@hiddenNavItems).canRequest) add(NavItem.REQUESTS)
+}
 
 fun AuthUser.canUseBookDrop(): Boolean = isSuperuser || BOOK_DOCK_PERMISSION in permissions
 
@@ -29,6 +37,7 @@ enum class NavItem(val id: String, val route: String) {
     STATS("stats", "stats"),
     DOWNLOADS("downloads", "downloads"),
     BOOK_DROP("bookdrop", "bookdrop"),
+    REQUESTS("requests", "requests"),
     SETTINGS("settings", "settings"),
     YOU("you", "you"),
 }
@@ -42,6 +51,7 @@ fun NavItem.labelRes(): Int = when (this) {
     NavItem.STATS -> R.string.nav_stats
     NavItem.DOWNLOADS -> R.string.you_downloads
     NavItem.BOOK_DROP -> R.string.you_book_drop
+    NavItem.REQUESTS -> R.string.nav_requests
     NavItem.SETTINGS -> R.string.settings
     NavItem.YOU -> R.string.tab_you
 }
@@ -54,6 +64,7 @@ fun NavItem.icon(): ImageVector = when (this) {
     NavItem.STATS -> Icons.Outlined.BarChart
     NavItem.DOWNLOADS -> Icons.Filled.DownloadForOffline
     NavItem.BOOK_DROP -> Icons.Outlined.Inbox
+    NavItem.REQUESTS -> Icons.Outlined.BookmarkAdd
     NavItem.SETTINGS -> Icons.Outlined.Settings
     NavItem.YOU -> Icons.Filled.MoreHoriz
 }
@@ -81,9 +92,9 @@ object NavConfig {
 
     fun serialize(items: List<NavItem>): String = items.joinToString(",") { it.id }
 
-    /** What to draw: Book Drop is dropped for users without access to it. */
-    fun visible(items: List<NavItem>, canUseBookDrop: Boolean): List<NavItem> =
-        items.filter { canUseBookDrop || it != NavItem.BOOK_DROP }.ifEmpty { DEFAULT }
+    /** What to draw: anything the account has no access to is dropped. */
+    fun visible(items: List<NavItem>, hidden: Set<NavItem>): List<NavItem> =
+        items.filter { it !in hidden }.ifEmpty { DEFAULT }
 
     fun moved(items: List<NavItem>, index: Int, delta: Int): List<NavItem> {
         val to = index + delta
@@ -97,7 +108,7 @@ object NavConfig {
     fun added(items: List<NavItem>, item: NavItem): List<NavItem> =
         if (item in items || items.size >= MAX_ITEMS) items else items + item
 
-    /** Items that could still be added: not already in the bar, and Book Drop only with access. */
-    fun available(items: List<NavItem>, canUseBookDrop: Boolean): List<NavItem> =
-        NavItem.entries.filter { it !in items && (canUseBookDrop || it != NavItem.BOOK_DROP) }
+    /** Items that could still be added: not already in the bar, and nothing without access. */
+    fun available(items: List<NavItem>, hidden: Set<NavItem>): List<NavItem> =
+        NavItem.entries.filter { it !in items && it !in hidden }
 }

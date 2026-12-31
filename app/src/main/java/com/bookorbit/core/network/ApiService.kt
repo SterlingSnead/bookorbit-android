@@ -16,6 +16,23 @@ import com.bookorbit.core.model.BookDockSummary
 import com.bookorbit.core.model.BookQuery
 import com.bookorbit.core.model.BookRecommendation
 import com.bookorbit.core.model.BooksPage
+import com.bookorbit.core.model.AvailabilityRequest
+import com.bookorbit.core.model.BookRequest
+import com.bookorbit.core.model.BookRequestPage
+import com.bookorbit.core.model.CreateBookRequest
+import com.bookorbit.core.model.DecideRequest
+import com.bookorbit.core.model.DeleteFilesRequest
+import com.bookorbit.core.model.GrabRequest
+import com.bookorbit.core.model.ReleaseInspection
+import com.bookorbit.core.model.ReleaseRef
+import com.bookorbit.core.model.ReleaseSearch
+import com.bookorbit.core.model.RequestAvailability
+import com.bookorbit.core.model.RequestDestinations
+import com.bookorbit.core.model.RequestDownload
+import com.bookorbit.core.model.RequestReview
+import com.bookorbit.core.model.SelectUnitRequest
+import com.bookorbit.core.model.SubmittedPair
+import com.bookorbit.core.model.SubmittedRequest
 import com.bookorbit.core.model.Collection
 import com.bookorbit.core.model.CollectionBookIds
 import com.bookorbit.core.model.CollectionWithMembership
@@ -432,6 +449,78 @@ interface ApiService {
 
     @POST("book-dock/finalize")
     suspend fun finalizeBookDock(@Body body: FinalizeRequest): BookDockFinalizeResult
+
+    // --- Book requests ---
+    @GET("book-requests")
+    suspend fun getMyRequests(@Query("view") view: String?, @Query("page") page: Int, @Query("limit") limit: Int): BookRequestPage
+
+    @GET("admin/book-requests")
+    suspend fun getRequestQueue(@Query("view") view: String?, @Query("page") page: Int, @Query("limit") limit: Int): BookRequestPage
+
+    @GET("book-requests/{id}")
+    suspend fun getRequest(@Path("id") id: Int): BookRequest
+
+    @GET("book-requests/default-destinations")
+    suspend fun getRequestDestinations(): RequestDestinations
+
+    @POST("book-requests/availability")
+    suspend fun checkRequestAvailability(@Body body: AvailabilityRequest): List<RequestAvailability>
+
+    @POST("book-requests")
+    suspend fun createRequest(@Body body: CreateBookRequest): SubmittedRequest
+
+    @POST("book-requests/pairs")
+    suspend fun createRequestPair(@Body body: CreateBookRequest): SubmittedPair
+
+    @POST("book-requests/{id}/cancel")
+    suspend fun cancelRequest(@Path("id") id: Int, @Body body: DeleteFilesRequest): BookRequest
+
+    @POST("book-requests/{id}/dismiss")
+    suspend fun hideRequest(@Path("id") id: Int): BookRequest
+
+    @POST("book-requests/{id}/restore")
+    suspend fun unhideRequest(@Path("id") id: Int): BookRequest
+
+    @POST("admin/book-requests/{id}/approve")
+    suspend fun approveRequest(@Path("id") id: Int, @Body body: DecideRequest): BookRequest
+
+    @POST("admin/book-requests/{id}/reject")
+    suspend fun rejectRequest(@Path("id") id: Int, @Body body: DecideRequest): BookRequest
+
+    // The same routes exist twice: under `admin/book-requests` for people who manage every request, and
+    // under `book-request-fulfilment` for people who may only fetch their own. [base] says which.
+    @GET("{base}/{id}/releases")
+    suspend fun getReleases(@Path("base", encoded = true) base: String, @Path("id") id: Int, @Query("refresh") refresh: Boolean): ReleaseSearch
+
+    /** The body is JSON built by hand because `"language": null` (any language) differs from leaving it out. */
+    @POST("{base}/{id}/releases/search")
+    suspend fun searchReleases(@Path("base", encoded = true) base: String, @Path("id") id: Int, @Body body: JsonElement): ReleaseSearch
+
+    @POST("{base}/{id}/releases/inspect")
+    suspend fun inspectRelease(@Path("base", encoded = true) base: String, @Path("id") id: Int, @Body body: ReleaseRef): ReleaseInspection
+
+    @POST("{base}/{id}/grab")
+    suspend fun grabRelease(@Path("base", encoded = true) base: String, @Path("id") id: Int, @Body body: GrabRequest): BookRequest
+
+    @GET("{base}/{id}/attempts")
+    suspend fun getRequestAttempts(@Path("base", encoded = true) base: String, @Path("id") id: Int): List<RequestDownload>
+
+    @GET("{base}/{id}/review")
+    suspend fun getRequestReview(@Path("base", encoded = true) base: String, @Path("id") id: Int): RequestReview
+
+    @POST("{base}/{id}/force-file")
+    suspend fun fileHeldImport(@Path("base", encoded = true) base: String, @Path("id") id: Int): BookRequest
+
+    @POST("{base}/{id}/discard-import")
+    suspend fun discardHeldImport(@Path("base", encoded = true) base: String, @Path("id") id: Int): BookRequest
+
+    @POST("{base}/{id}/downloads/{downloadId}/select-unit")
+    suspend fun selectReleaseUnit(
+        @Path("base", encoded = true) base: String,
+        @Path("id") id: Int,
+        @Path("downloadId") downloadId: Int,
+        @Body body: SelectUnitRequest,
+    ): ResponseBody
 
     // --- App info ---
     @GET("app-info")

@@ -215,7 +215,7 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
                     },
                 )
             }
-            val addable = NavConfig.available(navItems, vm.canUseBookDrop)
+            val addable = NavConfig.available(navItems, vm.hiddenNavItems)
             if (addable.isNotEmpty()) {
                 item {
                     Text(
