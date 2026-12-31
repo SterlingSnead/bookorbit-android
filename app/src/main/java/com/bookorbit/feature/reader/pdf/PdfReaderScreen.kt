@@ -60,6 +60,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.gestures.scrollBy
+import com.bookorbit.core.settings.VolumeKeyMode
+import com.bookorbit.feature.reader.PageKeysEffect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
@@ -69,6 +72,7 @@ private val PDF_BACKDROP = Color(0xFF20242A)
 @Composable
 fun PdfReaderScreen(
     onBack: () -> Unit,
+    volumeKeys: VolumeKeyMode,
     vm: PdfReaderViewModel = hiltViewModel(),
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -92,6 +96,7 @@ fun PdfReaderScreen(
                 core = core,
                 ui = ui,
                 vm = vm,
+                volumeKeys = volumeKeys,
                 onToggleChrome = { chromeVisible = !chromeVisible },
                 onLink = { link -> handleLink(context, vm, link) },
                 onCopyText = { page ->
@@ -201,6 +206,7 @@ private fun PdfContent(
     core: PdfRenderCore,
     ui: PdfReaderViewModel.UiState,
     vm: PdfReaderViewModel,
+    volumeKeys: VolumeKeyMode,
     onToggleChrome: () -> Unit,
     onLink: (PdfLink) -> Unit,
     onCopyText: (Int) -> Unit,
@@ -222,9 +228,9 @@ private fun PdfContent(
         val heightPx = with(density) { maxHeight.roundToPx() }
 
         if (ui.settings.scrollMode == PdfReaderSettings.ScrollMode.CONTINUOUS) {
-            PdfContinuous(core, ui, vm, widthPx, heightPx, onToggleChrome, onLink, onCopyText, onToggleZoom)
+            PdfContinuous(core, ui, vm, volumeKeys, widthPx, heightPx, onToggleChrome, onLink, onCopyText, onToggleZoom)
         } else {
-            PdfPaginated(core, ui, vm, widthPx, heightPx, onLink, onCopyText, onToggleZoom)
+            PdfPaginated(core, ui, vm, volumeKeys, widthPx, heightPx, onLink, onCopyText, onToggleZoom)
         }
     }
 }
@@ -234,6 +240,7 @@ private fun PdfContinuous(
     core: PdfRenderCore,
     ui: PdfReaderViewModel.UiState,
     vm: PdfReaderViewModel,
+    volumeKeys: VolumeKeyMode,
     widthPx: Int,
     heightPx: Int,
     onToggleChrome: () -> Unit,
@@ -258,6 +265,12 @@ private fun PdfContinuous(
     }
     val active = ui.search?.active
     LaunchedEffect(active) { active?.let { listState.animateScrollToItem(it.page) } }
+
+    val scope = rememberCoroutineScope()
+    // Nearly a screenful, keeping a line or two in view; a jump rather than a glide, which e-ink smears.
+    PageKeysEffect(volumeKeys) { forward ->
+        scope.launch { listState.scrollBy(if (forward) heightPx * 0.9f else -heightPx * 0.9f) }
+    }
 
     LazyColumn(
         state = listState,
@@ -293,6 +306,7 @@ private fun PdfPaginated(
     core: PdfRenderCore,
     ui: PdfReaderViewModel.UiState,
     vm: PdfReaderViewModel,
+    volumeKeys: VolumeKeyMode,
     widthPx: Int,
     heightPx: Int,
     onLink: (PdfLink) -> Unit,
@@ -313,6 +327,12 @@ private fun PdfPaginated(
     }
     val active = ui.search?.active
     LaunchedEffect(active, items) { active?.let { pagerState.animateScrollToPage(PdfLayout.itemForPage(items, it.page)) } }
+
+    val scope = rememberCoroutineScope()
+    PageKeysEffect(volumeKeys) { forward ->
+        val target = pagerState.currentPage + if (forward) 1 else -1
+        if (target in items.indices) scope.launch { pagerState.scrollToPage(target) }
+    }
 
     HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { item ->
         val pages = items.getOrElse(item) { listOf(0) }

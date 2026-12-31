@@ -373,6 +373,15 @@ interface ApiService {
     @GET("user-statistics/daily-reading")
     suspend fun getDailyReading(@Query("days") days: Int): List<com.bookorbit.core.model.UserDailyReading>
 
+    @GET("user-statistics/reading-calendar")
+    suspend fun getReadingCalendar(@Query("period") period: String = "last-12-months"): com.bookorbit.core.model.ReadingCalendar
+
+    @GET("books/{bookId}/sessions")
+    suspend fun getBookSessions(
+        @Path("bookId") bookId: Int,
+        @Query("pageSize") pageSize: Int = 1,
+    ): com.bookorbit.core.model.BookSessionsPage
+
     @GET("user-statistics/reading-source-distribution")
     suspend fun getReadingSources(@Query("days") days: Int): com.bookorbit.core.model.SourceDistribution
 
