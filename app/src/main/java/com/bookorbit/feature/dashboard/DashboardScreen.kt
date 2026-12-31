@@ -1,8 +1,5 @@
 package com.bookorbit.feature.dashboard
 
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
-import com.bookorbit.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,43 +19,60 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
+import com.bookorbit.R
 import com.bookorbit.core.model.BookCard
+import com.bookorbit.core.model.BookFiles
 import com.bookorbit.core.model.ReadingGoalWidget
 import com.bookorbit.core.model.ReadingStreakWidget
-import com.bookorbit.ui.LocalImageUrls
+import com.bookorbit.ui.components.BookCarousel
+import com.bookorbit.ui.components.CarouselDots
 import com.bookorbit.ui.components.HorizontalBookScroller
+import com.bookorbit.ui.components.OrbitCard
+import com.bookorbit.ui.components.ReadListenBar
+import java.time.LocalDate
 import java.time.LocalTime
+import java.time.format.TextStyle
 
-/** Home: greeting, streak/goal strip, one "continue" card, then the usual shelves. */
+/** Home: greeting, a fan of current books with Read and Listen, the week's reading, then the shelves. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
     userName: String,
     onOpenProfile: () -> Unit,
+    onOpenStats: () -> Unit,
     onBookClick: (Int) -> Unit,
+    onRead: (Int) -> Unit,
+    onReadPdf: (Int) -> Unit,
+    onReadComic: (Int) -> Unit,
+    onListen: (Int) -> Unit,
     vm: DashboardViewModel = hiltViewModel(),
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -86,23 +100,12 @@ fun DashboardScreen(
                     )
                 }
                 else -> {
-                    StatsStrip(streak = ui.streak, goal = ui.goal)
-
-                    // The hero is the book to pick up next: reading first, then listening.
-                    val heroFromReading = ui.continueReading.firstOrNull()
-                    val hero = heroFromReading ?: ui.continueListening.firstOrNull()
-                    if (hero != null) {
-                        ContinueCard(
-                            book = hero,
-                            label = stringResource(if (heroFromReading != null) R.string.home_continue_reading else R.string.continue_listening),
-                            onClick = { onBookClick(hero.id) },
-                        )
+                    if (ui.carousel.isNotEmpty()) {
+                        CurrentBooks(ui.carousel, onBookClick, onRead, onReadPdf, onReadComic, onListen)
                     }
-
-                    val moreReading = if (heroFromReading != null) ui.continueReading.drop(1) else ui.continueReading
-                    val moreListening = if (heroFromReading != null) ui.continueListening else ui.continueListening.drop(1)
-                    if (moreReading.isNotEmpty()) HorizontalBookScroller(stringResource(R.string.up_next_to_read), moreReading, onBookClick)
-                    if (moreListening.isNotEmpty()) HorizontalBookScroller(stringResource(R.string.continue_listening), moreListening, onBookClick)
+                    WeekCard(week = ui.week, streak = ui.streak, goal = ui.goal, onClick = onOpenStats)
+                    if (ui.continueReading.isNotEmpty()) HorizontalBookScroller(stringResource(R.string.home_continue_reading), ui.continueReading, onBookClick)
+                    if (ui.continueListening.isNotEmpty()) HorizontalBookScroller(stringResource(R.string.continue_listening), ui.continueListening, onBookClick)
                     if (ui.recentlyAdded.isNotEmpty()) HorizontalBookScroller(stringResource(R.string.recently_added), ui.recentlyAdded, onBookClick)
                 }
             }
@@ -117,16 +120,20 @@ private fun HomeHeader(userName: String, onOpenProfile: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(greeting(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(userName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        Text(
+            stringResource(R.string.home_greeting_name, greeting(), userName.substringBefore(' ')),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
         Box(
             modifier = Modifier
-                .size(36.dp)
+                .size(44.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.primaryContainer)
                 .clickable(onClickLabel = stringResource(R.string.open_profile), onClick = onOpenProfile),
@@ -134,7 +141,7 @@ private fun HomeHeader(userName: String, onOpenProfile: () -> Unit) {
         ) {
             Text(
                 userName.firstOrNull()?.uppercase() ?: "",
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
         }
@@ -150,58 +157,113 @@ private fun greeting(): String = stringResource(
     },
 )
 
-/** Streak and yearly goal side by side; each hides itself if the server doesn't provide it. */
+/** The fan of covers, and what the front one is with the ways to open it. */
 @Composable
-internal fun StatsStrip(streak: ReadingStreakWidget?, goal: ReadingGoalWidget?) {
-    if (streak == null && goal == null) return
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        if (streak != null) StreakCard(streak, Modifier.weight(1f))
-        if (goal != null) GoalCard(goal, Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun StatCard(modifier: Modifier, content: @Composable () -> Unit) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) { content() }
-    }
-}
-
-@Composable
-private fun StreakCard(streak: ReadingStreakWidget, modifier: Modifier) {
-    StatCard(modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                Icons.Filled.LocalFireDepartment,
-                contentDescription = null,
-                tint = if (streak.currentStreak > 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline,
-                modifier = Modifier.size(18.dp),
-            )
-            Text(stringResource(R.string.streak), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp))
-        }
-        Text(
-            pluralStringResource(R.plurals.home_streak_days, streak.currentStreak, streak.currentStreak),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(top = 4.dp),
+private fun CurrentBooks(
+    books: List<BookCard>,
+    onBookClick: (Int) -> Unit,
+    onRead: (Int) -> Unit,
+    onReadPdf: (Int) -> Unit,
+    onReadComic: (Int) -> Unit,
+    onListen: (Int) -> Unit,
+) {
+    var front by rememberSaveable { mutableIntStateOf(0) }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+        BookCarousel(
+            books = books,
+            initialFront = front,
+            onFrontChanged = { front = it },
+            onOpen = { onBookClick(it.id) },
         )
-        if (streak.lastSevenDays.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 8.dp)) {
-                streak.lastSevenDays.takeLast(7).forEach { active ->
-                    Box(
-                        Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
-                    )
+        CarouselDots(books.size, front.coerceIn(books.indices), Modifier.padding(top = 10.dp))
+        val book = books[front.coerceIn(books.indices)]
+        Text(
+            book.title ?: stringResource(R.string.home_untitled),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp),
+        )
+        val percent = (book.readingProgress ?: 0.0).coerceIn(0.0, 100.0).toInt()
+        Text(
+            listOfNotNull(
+                book.authors.firstOrNull(),
+                if (percent > 0) stringResource(R.string.home_percent_complete, percent) else null,
+            ).joinToString("  ·  "),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 24.dp),
+        )
+        val read: (() -> Unit)? = when (BookFiles.readingTarget(book.files)) {
+            is BookFiles.ReadingTarget.Foliate -> ({ onRead(book.id) })
+            is BookFiles.ReadingTarget.Pdf -> ({ onReadPdf(book.id) })
+            is BookFiles.ReadingTarget.Comic -> ({ onReadComic(book.id) })
+            BookFiles.ReadingTarget.None -> null
+        }
+        ReadListenBar(
+            onRead = read,
+            onListen = if (BookFiles.hasAudio(book.files)) ({ onListen(book.id) }) else null,
+            modifier = Modifier.padding(horizontal = 16.dp).padding(top = 14.dp),
+        )
+    }
+}
+
+/** Time this week with a bar per day, then streak and yearly goal. A part the server can't give is left out. */
+@Composable
+internal fun WeekCard(week: Map<LocalDate, Long>?, streak: ReadingStreakWidget?, goal: ReadingGoalWidget?, onClick: (() -> Unit)?) {
+    if (week == null && streak == null && goal == null) return
+    OrbitCard(Modifier.padding(horizontal = 16.dp).padding(top = 20.dp), onClick = onClick) {
+        Column(Modifier.padding(20.dp)) {
+            if (week != null) {
+                Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        val minutes = week.values.sum() / 60
+                        Text(
+                            if (minutes >= 60) stringResource(R.string.duration_h_m, minutes / 60, minutes % 60) else stringResource(R.string.duration_m, minutes),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(stringResource(R.string.home_this_week), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            stringResource(R.string.home_days_of_seven, week.values.count { it > 0 }),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    WeekBars(week)
+                }
+            }
+            if (streak != null || goal != null) {
+                if (week != null) HorizontalDivider(Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                Row(Modifier.fillMaxWidth()) {
+                    if (streak != null) {
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Filled.LocalFireDepartment, contentDescription = null, modifier = Modifier.size(28.dp))
+                                Text("${streak.currentStreak}", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp))
+                            }
+                            Text(stringResource(R.string.home_day_streak), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    if (goal != null) {
+                        Column(Modifier.weight(1f)) {
+                            Text("${goal.completedBooks}", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                            val target = goal.goalBooks ?: 0
+                            Text(
+                                when {
+                                    target <= 0 -> pluralStringResource(R.plurals.home_books_this_year, goal.completedBooks)
+                                    goal.completedBooks >= target -> stringResource(R.string.home_goal_met, target)
+                                    else -> stringResource(R.string.home_goal_of, target)
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -209,86 +271,34 @@ private fun StreakCard(streak: ReadingStreakWidget, modifier: Modifier) {
 }
 
 @Composable
-private fun GoalCard(goal: ReadingGoalWidget, modifier: Modifier) {
-    StatCard(modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Flag, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-            Text(
-                if (goal.year > 0) stringResource(R.string.home_goal_title, goal.year.toString()) else stringResource(R.string.home_goal_yearly),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 6.dp),
-            )
-        }
-        val target = goal.goalBooks
-        if (target != null && target > 0) {
-            Text(
-                stringResource(R.string.home_goal_progress, goal.completedBooks, target),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            LinearProgressIndicator(
-                progress = { (goal.completedBooks.toFloat() / target).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(6.dp).clip(CircleShape),
-            )
-        } else {
-            Text(
-                stringResource(R.string.read_2, goal.completedBooks),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            Text(stringResource(R.string.no_goal_set), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-        }
-    }
-}
-
-/** The one book to pick up next: cover, title, progress, and an open button. */
-@Composable
-private fun ContinueCard(book: BookCard, label: String, onClick: () -> Unit) {
-    val imageUrls = LocalImageUrls.current
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            Row(Modifier.padding(top = 10.dp)) {
-                Box(
-                    modifier = Modifier
-                        .width(84.dp)
-                        .height(124.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                ) {
-                    if (book.hasCover) {
-                        AsyncImage(
-                            model = imageUrls.cover(book.id),
-                            contentDescription = book.title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                }
-                Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                    Text(book.title ?: stringResource(R.string.home_untitled), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    book.authors.firstOrNull()?.let {
-                        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Spacer(Modifier.weight(1f))
-                    val progress = (book.readingProgress ?: 0.0).coerceIn(0.0, 100.0)
-                    LinearProgressIndicator(
-                        progress = { (progress / 100.0).toFloat() },
-                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+private fun WeekBars(week: Map<LocalDate, Long>) {
+    val most = week.values.maxOrNull()?.coerceAtLeast(1) ?: 1
+    val locale = LocalConfiguration.current.locales[0]
+    val today = week.keys.maxOrNull()
+    val spoken = week.entries.map { (day, seconds) ->
+        day.dayOfWeek.getDisplayName(TextStyle.FULL, locale) + " " + stringResource(R.string.duration_m, seconds / 60)
+    }.joinToString(", ")
+    Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.clearAndSetSemantics { contentDescription = spoken }) {
+        week.forEach { (day, seconds) ->
+            val isToday = day == today
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.height(48.dp).width(14.dp), contentAlignment = Alignment.BottomCenter) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            // A day with nothing keeps a sliver, so the row still reads as seven days.
+                            .height(if (seconds <= 0) 3.dp else (48f * seconds / most).coerceAtLeast(8f).dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                     )
-                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("${progress.toInt()}%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(stringResource(R.string.open), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-                    }
                 }
+                Text(
+                    day.dayOfWeek.getDisplayName(TextStyle.NARROW, locale),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontFamily = FontFamily.Default,
+                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
             }
         }
     }

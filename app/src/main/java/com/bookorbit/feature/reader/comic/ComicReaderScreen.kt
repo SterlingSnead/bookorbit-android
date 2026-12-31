@@ -1,5 +1,7 @@
 package com.bookorbit.feature.reader.comic
 
+import com.bookorbit.core.settings.VolumeKeyMode
+import com.bookorbit.feature.reader.PageKeysEffect
 import com.bookorbit.ui.asString
 import androidx.compose.ui.res.stringResource
 import com.bookorbit.R
@@ -63,6 +65,7 @@ private const val MAX_ZOOM = 4f
 @Composable
 fun ComicReaderScreen(
     onBack: () -> Unit,
+    volumeKeys: VolumeKeyMode,
     vm: ComicReaderViewModel = hiltViewModel(),
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -86,7 +89,7 @@ fun ComicReaderScreen(
                     Button(onClick = onBack, modifier = Modifier.padding(start = 12.dp)) { Text(stringResource(R.string.back)) }
                 }
             }
-            else -> ComicPages(ui, rtl, vm, onToggleChrome = { chromeVisible = !chromeVisible })
+            else -> ComicPages(ui, rtl, vm, volumeKeys, onToggleChrome = { chromeVisible = !chromeVisible })
         }
 
         if (chromeVisible) {
@@ -117,6 +120,7 @@ private fun androidx.compose.foundation.layout.BoxScope.ComicPages(
     ui: ComicReaderViewModel.UiState,
     rtl: Boolean,
     vm: ComicReaderViewModel,
+    volumeKeys: VolumeKeyMode,
     onToggleChrome: () -> Unit,
 ) {
     val pagerState = rememberPagerState(initialPage = ui.initialPage, pageCount = { ui.pageCount })
@@ -128,6 +132,11 @@ private fun androidx.compose.foundation.layout.BoxScope.ComicPages(
     }
     // A new page always starts un-zoomed.
     LaunchedEffect(pagerState.currentPage) { zoomed = false }
+
+    PageKeysEffect(volumeKeys) { forward ->
+        val target = pagerState.currentPage + if (forward) 1 else -1
+        if (target in 0 until ui.pageCount) scope.launch { pagerState.scrollToPage(target) }
+    }
 
     HorizontalPager(
         state = pagerState,
