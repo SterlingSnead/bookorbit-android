@@ -51,6 +51,8 @@ class AppSettingsStore @Inject constructor(
 
     val readingFullscreen = context.appSettingsDataStore.data.map { it[readingFullscreenKey] ?: true }
 
+    private val requestSearchesKey = stringPreferencesKey("request_searches")
+    private val requestLibraryKey = intPreferencesKey("request_library")
     private val volumeKeysKey = stringPreferencesKey("reader_volume_keys")
     private val gridListKey = booleanPreferencesKey("grid_list")
     private val gridColumnsKey = intPreferencesKey("grid_columns")
@@ -118,6 +120,20 @@ class AppSettingsStore @Inject constructor(
 
     suspend fun setWifiOnlyDownloads(enabled: Boolean) {
         context.appSettingsDataStore.edit { it[wifiOnlyDownloadsKey] = enabled }
+    }
+
+    /** The last few titles searched for on Book Requests, newest first. */
+    val requestSearches = context.appSettingsDataStore.data.map { it[requestSearchesKey].orEmpty().split('\n').filter(String::isNotBlank) }
+
+    suspend fun setRequestSearches(searches: List<String>) {
+        context.appSettingsDataStore.edit { it[requestSearchesKey] = searches.joinToString("\n") { s -> s.replace('\n', ' ') } }
+    }
+
+    /** The library the last request was sent to; null follows the server's default. */
+    val requestLibrary = context.appSettingsDataStore.data.map { it[requestLibraryKey] }
+
+    suspend fun setRequestLibrary(id: Int?) {
+        context.appSettingsDataStore.edit { if (id == null) it.remove(requestLibraryKey) else it[requestLibraryKey] = id }
     }
 
     val seriesViewMode = context.appSettingsDataStore.data.map { prefs ->
