@@ -1,6 +1,7 @@
 package com.bookorbit.core.network
 
 import com.bookorbit.core.auth.SessionManager
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.Response
@@ -36,14 +37,23 @@ class BaseUrlInterceptor @Inject constructor(
     }
 }
 
-/** Adds the bearer access token when present. */
+/** True when [url] is on the signed-in server: same scheme, host and port. */
+internal fun isOwnServer(url: HttpUrl, serverUrl: String?): Boolean {
+    val server = serverUrl?.toHttpUrlOrNull() ?: return false
+    return url.scheme == server.scheme && url.host == server.host && url.port == server.port
+}
+
+/**
+ * Adds the bearer access token when present, and only for the user's own server: covers of books that
+ * are being requested come from other sites, which must never be sent it.
+ */
 @Singleton
 class AuthInterceptor @Inject constructor(
     private val session: SessionManager,
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val token = session.accessToken
-        val request = if (token.isNullOrBlank()) {
+        val request = if (token.isNullOrBlank() || !isOwnServer(chain.request().url, session.serverUrl)) {
             chain.request()
         } else {
             chain.request().newBuilder()
