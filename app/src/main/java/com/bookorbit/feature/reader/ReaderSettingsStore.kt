@@ -31,6 +31,20 @@ class ReaderSettingsStore @Inject constructor(
         context.readerDataStore.edit { it[key] = json.encodeToString(ReaderSettings.serializer(), settings) }
     }
 
+    private fun bookKey(bookId: Int) = stringPreferencesKey("settings_book_$bookId")
+
+    /** The look saved for this one book, or null when it uses the shared one. */
+    suspend fun loadForBook(bookId: Int): ReaderSettings? =
+        context.readerDataStore.data.first()[bookKey(bookId)]
+            ?.let { raw -> runCatching { json.decodeFromString<ReaderSettings>(raw) }.getOrNull() }
+
+    suspend fun saveForBook(bookId: Int, settings: ReaderSettings?) {
+        context.readerDataStore.edit {
+            if (settings == null) it.remove(bookKey(bookId))
+            else it[bookKey(bookId)] = json.encodeToString(ReaderSettings.serializer(), settings)
+        }
+    }
+
     /** Whether the one-time paginated tap-zones coach overlay has already been shown. */
     suspend fun hasSeenPagingHint(): Boolean =
         context.readerDataStore.data.first()[pagingHintSeenKey] ?: false

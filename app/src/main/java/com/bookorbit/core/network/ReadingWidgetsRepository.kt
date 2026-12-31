@@ -7,6 +7,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
 import retrofit2.HttpException
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -29,6 +30,20 @@ class ReadingWidgetsRepository @Inject constructor(private val api: ApiService, 
             optional { streak?.let { json.decodeFromJsonElement<ReadingStreakWidget>(it) } },
             optional { goal?.let { json.decodeFromJsonElement<ReadingGoalWidget>(it) } },
         )
+    }
+
+    /**
+     * Seconds spent per day (reading and listening together) for the last [days] days, oldest first and
+     * zero-filled, or null if the server couldn't say. Newer servers replaced `daily-reading` with a calendar.
+     */
+    suspend fun dailySeconds(days: Int, today: LocalDate = LocalDate.now()): Map<LocalDate, Long>? {
+        val rows = optional { api.getReadingCalendar().days.map { it.day to (it.readingSeconds + it.listeningSeconds).toLong() } }
+            ?: optional { api.getDailyReading(days).map { it.day to it.readingSeconds } }
+            ?: return null
+        val byDay = rows.mapNotNull { (day, seconds) ->
+            runCatching { LocalDate.parse(day.take(10)) }.getOrNull()?.let { it to seconds }
+        }.toMap()
+        return (days - 1 downTo 0).associate { back -> today.minusDays(back.toLong()).let { it to (byDay[it] ?: 0L) } }
     }
 
     private suspend fun <T> optional(block: suspend () -> T): T? = try {

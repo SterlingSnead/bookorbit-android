@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.bookorbit.core.model.ReadingGoalWidget
 import com.bookorbit.core.model.ReadingStreakWidget
 import com.bookorbit.core.model.SourceDistribution
-import com.bookorbit.core.model.UserDailyReading
 import com.bookorbit.core.model.UserStatsSummary
 import com.bookorbit.core.network.ApiService
 import com.bookorbit.core.network.ReadingWidgetsRepository
@@ -53,7 +52,7 @@ class StatsViewModel @Inject constructor(
             // Each section loads on its own: an older server may lack some, and that shouldn't blank the rest.
             val summary = async { runCatching { api.getUserStatsSummary() }.getOrNull() }
             val readingWidgets = async { runCatching { widgets.load() }.getOrNull() }
-            val daily = async { runCatching { api.getDailyReading(HEATMAP_DAYS) }.getOrNull() }
+            val daily = async { widgets.dailySeconds(HEATMAP_DAYS) }
             val sources = async { runCatching { api.getReadingSources(SOURCE_DAYS) }.getOrNull() }
 
             val s = summary.await()
@@ -63,20 +62,10 @@ class StatsViewModel @Inject constructor(
                 summary = s,
                 streak = readingWidgets.await()?.streak,
                 goal = readingWidgets.await()?.goal,
-                daily = dailyList?.let(::fillDays).orEmpty(),
+                daily = dailyList.orEmpty(),
                 sources = sources.await(),
             )
             _ui.value = state.copy(failed = s == null && dailyList == null && state.streak == null)
-        }
-    }
-
-    /** Spread the sparse server rows over a continuous run of days ending today. */
-    private fun fillDays(rows: List<UserDailyReading>): Map<LocalDate, Long> {
-        val byDay = rows.mapNotNull { r -> runCatching { LocalDate.parse(r.day.take(10)) }.getOrNull()?.let { it to r.readingSeconds } }.toMap()
-        val today = LocalDate.now()
-        return (HEATMAP_DAYS - 1 downTo 0).associate { back ->
-            val d = today.minusDays(back.toLong())
-            d to (byDay[d] ?: 0L)
         }
     }
 }

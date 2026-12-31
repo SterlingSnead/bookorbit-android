@@ -36,14 +36,14 @@ class NavConfigTest {
     @Test
     fun `You cannot be removed`() {
         assertEquals(NavConfig.DEFAULT, NavConfig.removed(NavConfig.DEFAULT, NavItem.YOU))
-        assertFalse(NavItem.NOTES in NavConfig.removed(NavConfig.DEFAULT, NavItem.NOTES))
+        assertFalse(NavItem.DOWNLOADS in NavConfig.removed(NavConfig.DEFAULT, NavItem.DOWNLOADS))
     }
 
     @Test
     fun `the bar holds at most five items`() {
-        assertEquals(NavConfig.DEFAULT, NavConfig.added(NavConfig.DEFAULT, NavItem.DOWNLOADS))
-        val smaller = NavConfig.removed(NavConfig.DEFAULT, NavItem.NOTES)
-        assertEquals(smaller + NavItem.DOWNLOADS, NavConfig.added(smaller, NavItem.DOWNLOADS))
+        assertEquals(NavConfig.DEFAULT, NavConfig.added(NavConfig.DEFAULT, NavItem.NOTES))
+        val smaller = NavConfig.removed(NavConfig.DEFAULT, NavItem.DOWNLOADS)
+        assertEquals(smaller + NavItem.NOTES, NavConfig.added(smaller, NavItem.NOTES))
         assertEquals(smaller, NavConfig.added(smaller, NavItem.HOME))
     }
 

@@ -82,6 +82,30 @@ data class UserDailyReading(
     val eventsCount: Int = 0,
 )
 
+/** One day of `GET /user-statistics/reading-calendar`. Only days with activity are listed. */
+@Serializable
+data class ReadingCalendarDay(
+    val day: String,
+    val readingSeconds: Double = 0.0,
+    val listeningSeconds: Double = 0.0,
+)
+
+@Serializable
+data class ReadingCalendar(val days: List<ReadingCalendarDay> = emptyList())
+
+/** The totals part of `GET /books/{id}/sessions`. */
+@Serializable
+data class BookSessionStats(
+    val totalSessions: Int = 0,
+    val totalSeconds: Double = 0.0,
+    val firstSessionAt: String? = null,
+    val lastSessionAt: String? = null,
+    val lastReadAt: String? = null,
+)
+
+@Serializable
+data class BookSessionsPage(val stats: BookSessionStats = BookSessionStats())
+
 @Serializable
 data class SourceSlice(val bucket: String, val readingSeconds: Long = 0)
 

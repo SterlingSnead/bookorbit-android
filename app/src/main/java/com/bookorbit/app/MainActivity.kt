@@ -1,7 +1,10 @@
 package com.bookorbit.app
 
+import android.annotation.SuppressLint
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -13,6 +16,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bookorbit.core.settings.ThemeMode
+import com.bookorbit.feature.reader.PageKeys
 import com.bookorbit.ui.theme.BookOrbitTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -28,6 +32,8 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Otherwise Android paints its own white strip behind three-button navigation, off the cream.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         // Only on a fresh start: a recreated activity still carries the intent it was first opened with.
         if (savedInstanceState == null) PendingLaunch.offer(LaunchTarget.from(intent))
         setContent {
@@ -58,6 +64,14 @@ class MainActivity : FragmentActivity() {
             }
         }
     }
+
+    /**
+     * An open reader gets first refusal on the volume buttons; see [PageKeys]. Activity's own method is
+     * public; lint objects only because androidx.core's ComponentActivity override of it is restricted.
+     */
+    @SuppressLint("RestrictedApi")
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        PageKeys.handle(event.action, event.keyCode, event.repeatCount) || super.dispatchKeyEvent(event)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

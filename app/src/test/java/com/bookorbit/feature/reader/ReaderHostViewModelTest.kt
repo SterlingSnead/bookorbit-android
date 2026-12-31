@@ -6,6 +6,7 @@ import com.bookorbit.core.model.AuthUser
 import com.bookorbit.core.network.TokenRefresher
 import com.bookorbit.core.settings.AppSettingsStore
 import com.bookorbit.core.settings.ReaderInterface
+import com.bookorbit.core.settings.VolumeKeyMode
 import com.bookorbit.util.MainDispatcherRule
 import io.mockk.every
 import io.mockk.mockk
@@ -26,6 +27,7 @@ class ReaderHostViewModelTest {
     private val settings = mockk<AppSettingsStore> {
         every { readerInterface } returns flowOf(ReaderInterface.APP)
         every { readingFullscreen } returns flowOf(true)
+        every { volumeKeys } returns flowOf(VolumeKeyMode.ON)
     }
     private fun vm() = ReaderHostViewModel(
         SavedStateHandle(mapOf("id" to 12)), settings, mockk(), mockk(), session, refresher, Json,
