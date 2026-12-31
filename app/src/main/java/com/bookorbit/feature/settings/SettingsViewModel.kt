@@ -13,12 +13,13 @@ import com.bookorbit.core.auth.SessionManager
 import com.bookorbit.core.network.UserCaSettings
 import com.bookorbit.feature.main.NavConfig
 import com.bookorbit.feature.main.NavItem
-import com.bookorbit.feature.main.canUseBookDrop
+import com.bookorbit.feature.main.hiddenNavItems
 import com.bookorbit.core.model.AppInfo
 import com.bookorbit.core.settings.AppSettingsStore
 import com.bookorbit.core.settings.DownloadLocationStore
 import com.bookorbit.core.settings.ThemeMode
 import com.bookorbit.core.settings.ReaderInterface
+import com.bookorbit.core.settings.VolumeKeyMode
 import com.bookorbit.feature.downloads.DownloadsRepository
 import com.bookorbit.feature.player.AudioSettingsStore
 import com.bookorbit.feature.player.DEFAULT_SPEED
@@ -59,6 +60,13 @@ class SettingsViewModel @Inject constructor(
     val readingFullscreen = appSettings.readingFullscreen
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
+    val volumeKeys = appSettings.volumeKeys
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), VolumeKeyMode.ON)
+
+    fun setVolumeKeys(mode: VolumeKeyMode) {
+        viewModelScope.launch { appSettings.setVolumeKeys(mode) }
+    }
+
     fun setReaderInterface(value: ReaderInterface) {
         viewModelScope.launch { appSettings.setReaderInterface(value) }
     }
@@ -72,7 +80,7 @@ class SettingsViewModel @Inject constructor(
         .map { NavConfig.parse(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NavConfig.DEFAULT)
 
-    val canUseBookDrop: Boolean get() = session.currentUser?.canUseBookDrop() == true
+    val hiddenNavItems: Set<NavItem> get() = session.currentUser?.hiddenNavItems().orEmpty()
 
     private fun saveNav(items: List<NavItem>) {
         viewModelScope.launch { appSettings.setNavItems(NavConfig.serialize(items)) }

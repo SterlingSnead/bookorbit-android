@@ -36,14 +36,14 @@ class NavConfigTest {
     @Test
     fun `You cannot be removed`() {
         assertEquals(NavConfig.DEFAULT, NavConfig.removed(NavConfig.DEFAULT, NavItem.YOU))
-        assertFalse(NavItem.NOTES in NavConfig.removed(NavConfig.DEFAULT, NavItem.NOTES))
+        assertFalse(NavItem.DOWNLOADS in NavConfig.removed(NavConfig.DEFAULT, NavItem.DOWNLOADS))
     }
 
     @Test
     fun `the bar holds at most five items`() {
-        assertEquals(NavConfig.DEFAULT, NavConfig.added(NavConfig.DEFAULT, NavItem.DOWNLOADS))
-        val smaller = NavConfig.removed(NavConfig.DEFAULT, NavItem.NOTES)
-        assertEquals(smaller + NavItem.DOWNLOADS, NavConfig.added(smaller, NavItem.DOWNLOADS))
+        assertEquals(NavConfig.DEFAULT, NavConfig.added(NavConfig.DEFAULT, NavItem.NOTES))
+        val smaller = NavConfig.removed(NavConfig.DEFAULT, NavItem.DOWNLOADS)
+        assertEquals(smaller + NavItem.NOTES, NavConfig.added(smaller, NavItem.NOTES))
         assertEquals(smaller, NavConfig.added(smaller, NavItem.HOME))
     }
 
@@ -57,9 +57,9 @@ class NavConfigTest {
     @Test
     fun `Book Drop is hidden and not offered without access`() {
         val items = listOf(NavItem.HOME, NavItem.BOOK_DROP, NavItem.YOU)
-        assertEquals(listOf(NavItem.HOME, NavItem.YOU), NavConfig.visible(items, canUseBookDrop = false))
-        assertEquals(items, NavConfig.visible(items, canUseBookDrop = true))
-        assertFalse(NavItem.BOOK_DROP in NavConfig.available(NavConfig.DEFAULT, canUseBookDrop = false))
-        assertTrue(NavItem.BOOK_DROP in NavConfig.available(NavConfig.DEFAULT, canUseBookDrop = true))
+        assertEquals(listOf(NavItem.HOME, NavItem.YOU), NavConfig.visible(items, hidden = setOf(NavItem.BOOK_DROP)))
+        assertEquals(items, NavConfig.visible(items, hidden = emptySet()))
+        assertFalse(NavItem.BOOK_DROP in NavConfig.available(NavConfig.DEFAULT, hidden = setOf(NavItem.BOOK_DROP)))
+        assertTrue(NavItem.BOOK_DROP in NavConfig.available(NavConfig.DEFAULT, hidden = emptySet()))
     }
 }

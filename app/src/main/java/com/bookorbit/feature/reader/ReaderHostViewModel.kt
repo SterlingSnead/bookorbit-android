@@ -10,19 +10,21 @@ import com.bookorbit.core.network.ApiService
 import com.bookorbit.core.network.TokenRefresher
 import com.bookorbit.core.settings.AppSettingsStore
 import com.bookorbit.core.settings.ReaderInterface
+import com.bookorbit.core.settings.VolumeKeyMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.json.Json
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-data class ReadingPreferences(val readerInterface: ReaderInterface, val fullscreen: Boolean)
+data class ReadingPreferences(val readerInterface: ReaderInterface, val fullscreen: Boolean, val volumeKeys: VolumeKeyMode = VolumeKeyMode.ON)
 
 @HiltViewModel
 class ReaderHostViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    settings: AppSettingsStore,
+    private val settings: AppSettingsStore,
     private val api: ApiService,
     private val progress: ReaderProgressRepository,
     private val session: SessionManager,
@@ -31,9 +33,13 @@ class ReaderHostViewModel @Inject constructor(
 ) : ViewModel() {
     private val bookId = checkNotNull(savedStateHandle.get<Int>("id"))
     private val accountId = session.currentUser?.id
-    val preferences = combine(settings.readerInterface, settings.readingFullscreen) { mode, fullscreen ->
-        ReadingPreferences(mode, fullscreen)
+    val preferences = combine(settings.readerInterface, settings.readingFullscreen, settings.volumeKeys) { mode, fullscreen, volumeKeys ->
+        ReadingPreferences(mode, fullscreen, volumeKeys)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setVolumeKeys(mode: VolumeKeyMode) {
+        viewModelScope.launch { settings.setVolumeKeys(mode) }
+    }
 
     suspend fun prepare(kind: ReaderKind): ServerReaderPolicy {
         // Intentionally require a live server. Native downloads belong to App mode.

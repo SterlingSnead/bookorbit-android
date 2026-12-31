@@ -31,4 +31,12 @@
         <item quantity="one">%1$d book, %2$s</item>
         <item quantity="other">%1$d books, %2$s</item>
     </plurals>
+    <plurals name="home_books_this_year">
+        <item quantity="one">book this year</item>
+        <item quantity="other">books this year</item>
+    </plurals>
+    <plurals name="detail_sessions">
+        <item quantity="one">%1$s over %2$d session</item>
+        <item quantity="other">%1$s over %2$d sessions</item>
+    </plurals>
 </resources>

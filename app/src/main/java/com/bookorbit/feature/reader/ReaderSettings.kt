@@ -23,7 +23,34 @@ data class ReaderSettings(
     val isDark: Boolean = true,
     val themeName: String = "default",
     val flow: String = "paginated", // "paginated" | "scrolled"
-)
+    /** "auto" follows the app's light or dark theme; "light" and "dark" fix it. [isDark] is what results. */
+    val mode: String = "auto",
+    // Null keeps whatever the book itself asks for. All in em.
+    val paragraphSpacing: Double? = null,
+    val letterSpacing: Double? = null,
+    val wordSpacing: Double? = null,
+    val indent: Double? = null,
+    // Shown at the page edges while the controls are hidden.
+    val showChapter: Boolean = true,
+    val showPosition: Boolean = true,
+    val showProgressBar: Boolean = false,
+    // How the device is used, rather than how a book looks: always shared by every book.
+    val pageTurn: String = "none", // "none" | "slide"
+    val tapZones: String = "sides", // "sides" | "right" | "left" | "swipe"
+    val keepAwake: Boolean = true,
+    val controlsOnOpen: Boolean = true,
+) {
+    /** This look with [device]'s page turning and controls. */
+    fun withControlsOf(device: ReaderSettings) = copy(
+        pageTurn = device.pageTurn,
+        tapZones = device.tapZones,
+        keepAwake = device.keepAwake,
+        controlsOnOpen = device.controlsOnOpen,
+    )
+
+    /** With [isDark] worked out for an app that is currently light or dark. */
+    fun resolved(appIsDark: Boolean) = copy(isDark = if (mode == "auto") appIsDark else mode == "dark")
+}
 
 val FONT_SIZE_RANGE = 10..32
 val LINE_HEIGHT_RANGE = 0.8..3.0

@@ -3,6 +3,7 @@ package com.bookorbit.core.settings
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -13,6 +14,12 @@ import javax.inject.Singleton
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 enum class SeriesViewMode { LIST, GRID }
+
+/** What the volume buttons do while a book is open. */
+enum class VolumeKeyMode { OFF, ON, REVERSED }
+
+/** How the library grid is laid out. */
+data class GridStyle(val list: Boolean = false, val columns: Int = 3, val showTitles: Boolean = true, val showAuthors: Boolean = true)
 
 enum class ReaderInterface { APP, SERVER_WEB }
 
@@ -43,6 +50,41 @@ class AppSettingsStore @Inject constructor(
     }
 
     val readingFullscreen = context.appSettingsDataStore.data.map { it[readingFullscreenKey] ?: true }
+
+    private val requestSearchesKey = stringPreferencesKey("request_searches")
+    private val requestLibraryKey = intPreferencesKey("request_library")
+    private val volumeKeysKey = stringPreferencesKey("reader_volume_keys")
+    private val gridListKey = booleanPreferencesKey("grid_list")
+    private val gridColumnsKey = intPreferencesKey("grid_columns")
+    private val gridTitlesKey = booleanPreferencesKey("grid_titles")
+    private val gridAuthorsKey = booleanPreferencesKey("grid_authors")
+
+    /** On by default: volume down turns to the next page. */
+    val volumeKeys = context.appSettingsDataStore.data.map { prefs ->
+        prefs[volumeKeysKey]?.let { runCatching { VolumeKeyMode.valueOf(it) }.getOrNull() } ?: VolumeKeyMode.ON
+    }
+
+    suspend fun setVolumeKeys(mode: VolumeKeyMode) {
+        context.appSettingsDataStore.edit { it[volumeKeysKey] = mode.name }
+    }
+
+    val gridStyle = context.appSettingsDataStore.data.map {
+        GridStyle(
+            list = it[gridListKey] ?: false,
+            columns = it[gridColumnsKey] ?: 3,
+            showTitles = it[gridTitlesKey] ?: true,
+            showAuthors = it[gridAuthorsKey] ?: true,
+        )
+    }
+
+    suspend fun setGridStyle(style: GridStyle) {
+        context.appSettingsDataStore.edit {
+            it[gridListKey] = style.list
+            it[gridColumnsKey] = style.columns
+            it[gridTitlesKey] = style.showTitles
+            it[gridAuthorsKey] = style.showAuthors
+        }
+    }
 
     suspend fun setReaderInterface(value: ReaderInterface) {
         context.appSettingsDataStore.edit { it[readerInterfaceKey] = value.name }
@@ -78,6 +120,20 @@ class AppSettingsStore @Inject constructor(
 
     suspend fun setWifiOnlyDownloads(enabled: Boolean) {
         context.appSettingsDataStore.edit { it[wifiOnlyDownloadsKey] = enabled }
+    }
+
+    /** The last few titles searched for on Book Requests, newest first. */
+    val requestSearches = context.appSettingsDataStore.data.map { it[requestSearchesKey].orEmpty().split('\n').filter(String::isNotBlank) }
+
+    suspend fun setRequestSearches(searches: List<String>) {
+        context.appSettingsDataStore.edit { it[requestSearchesKey] = searches.joinToString("\n") { s -> s.replace('\n', ' ') } }
+    }
+
+    /** The library the last request was sent to; null follows the server's default. */
+    val requestLibrary = context.appSettingsDataStore.data.map { it[requestLibraryKey] }
+
+    suspend fun setRequestLibrary(id: Int?) {
+        context.appSettingsDataStore.edit { if (id == null) it.remove(requestLibraryKey) else it[requestLibraryKey] = id }
     }
 
     val seriesViewMode = context.appSettingsDataStore.data.map { prefs ->

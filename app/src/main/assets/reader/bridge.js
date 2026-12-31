@@ -65,10 +65,20 @@ const DEFAULT_SETTINGS = {
   isDark: false,
   themeName: 'default',
   flow: 'paginated',
+  paragraphSpacing: null,
+  letterSpacing: null,
+  wordSpacing: null,
+  indent: null,
+  pageTurn: 'none',
 };
 
 function themeFor(name) {
   return THEMES.find((t) => t.name === name) ?? THEMES[0];
+}
+
+/** A spacing setting as CSS, or null when the book's own value should stand. */
+function em(value) {
+  return typeof value === 'number' && Number.isFinite(value) ? `${value}em` : null;
 }
 
 // Ported from useReaderState.generateCSS — keep changes in sync with the web client.
@@ -104,6 +114,10 @@ function generateCSS(s) {
         : ''
     }
     p, li, blockquote, dd { line-height: ${s.lineHeight}; text-align: ${s.justify ? 'justify' : 'start'} !important; hyphens: ${s.hyphenate ? 'auto' : 'none'}; }
+    ${em(s.paragraphSpacing) ? `p { margin-block: ${em(s.paragraphSpacing)} 0 !important; }` : ''}
+    ${em(s.indent) ? `p { text-indent: ${em(s.indent)} !important; }` : ''}
+    ${em(s.letterSpacing) ? `p, li, blockquote, dd { letter-spacing: ${em(s.letterSpacing)} !important; }` : ''}
+    ${em(s.wordSpacing) ? `p, li, blockquote, dd { word-spacing: ${em(s.wordSpacing)} !important; }` : ''}
     ::selection { background-color: rgba(128, 128, 128, 0.3); }
   `;
 }
@@ -121,6 +135,8 @@ function applyStyles(settings) {
   r.setAttribute('max-block-size', `${s.maxBlockSize}px`);
   if (s.flow === 'paginated') r.setAttribute('margin', '40px');
   else r.removeAttribute('margin');
+  if (s.pageTurn === 'slide') r.setAttribute('animated', '');
+  else r.removeAttribute('animated');
   r.setAttribute('flow', s.flow);
   if (typeof r.setStyles === 'function') r.setStyles(generateCSS(s));
 }
@@ -426,6 +442,10 @@ function createView() {
       fraction: typeof d.fraction === 'number' ? d.fraction : null,
       chapterTitle: d.tocItem?.label ?? null,
       location: d.location ?? null,
+      pageLabel: d.pageItem?.label != null ? String(d.pageItem.label) : null,
+      locationNumber: Number.isFinite(d.location?.current) ? Math.round(d.location.current) + 1 : null,
+      locationTotal: Number.isFinite(d.location?.total) ? Math.round(d.location.total) + 1 : null,
+      minutesLeft: Number.isFinite(d.time?.total) ? Math.max(0, Math.round(d.time.total)) : null,
     });
   });
 
@@ -527,7 +547,7 @@ window.__readerCommit = () => {
   void openBook(meta, parts);
 };
 
-// Imperative commands: { type: 'goTo'|'goToFraction'|'prev'|'next'|'applyStyles'|'setAnnotations'|'clearSelection'|'search'|'clearSearch', ... }.
+// Imperative commands: { type: 'goTo'|'goToFraction'|'prev'|'next'|'prevChapter'|'nextChapter'|'applyStyles'|'setAnnotations'|'clearSelection'|'search'|'clearSearch', ... }.
 window.__readerCommand = (json) => {
   if (!view) return;
   let cmd;
@@ -548,6 +568,12 @@ window.__readerCommand = (json) => {
       break;
     case 'next':
       view.next?.();
+      break;
+    case 'prevChapter':
+      void view.renderer?.prevSection?.();
+      break;
+    case 'nextChapter':
+      void view.renderer?.nextSection?.();
       break;
     case 'applyStyles':
       applyStyles(cmd.settings);

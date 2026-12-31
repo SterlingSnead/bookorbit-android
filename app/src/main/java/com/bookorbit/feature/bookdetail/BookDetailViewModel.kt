@@ -9,6 +9,7 @@ import com.bookorbit.core.model.BookAnnotation
 import com.bookorbit.core.model.BookDetail
 import com.bookorbit.core.model.BookFiles
 import com.bookorbit.core.model.BookRecommendation
+import com.bookorbit.core.model.BookSessionStats
 import com.bookorbit.core.model.CollectionWithMembership
 import com.bookorbit.feature.downloads.DownloadsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -44,6 +45,8 @@ class BookDetailViewModel @Inject constructor(
         val highlights: List<BookAnnotation> = emptyList(),
         /** File id to reading position (0-100), for the per-format progress chips. */
         val fileProgress: Map<Int, Double> = emptyMap(),
+        /** Time and sessions spent on this book; null until loaded or when unavailable. */
+        val sessions: BookSessionStats? = null,
         val statusUpdating: Boolean = false,
         val ratingUpdating: Boolean = false,
     )
@@ -89,6 +92,10 @@ class BookDetailViewModel @Inject constructor(
             launch {
                 val highlights = runCatching { repo.highlights(bookId) }.getOrDefault(emptyList())
                 _ui.update { it.copy(highlights = highlights) }
+            }
+            launch {
+                val sessions = repo.sessionStats(bookId)
+                _ui.update { it.copy(sessions = sessions) }
             }
             launch {
                 val progress = book.files

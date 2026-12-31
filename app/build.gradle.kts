@@ -103,6 +103,14 @@ android {
             // out when the device is switched to one of those locales. Debug builds only.
             isPseudoLocalesEnabled = true
         }
+        // What build-bookorbit.sh makes for a personal device: same app id and key as debug, so it
+        // installs over it, but not debuggable, which lets Android compile it properly. Compose is
+        // several times slower in a debuggable app, and that is very noticeable on e-ink.
+        create("personal") {
+            initWith(getByName("debug"))
+            isDebuggable = false
+            isPseudoLocalesEnabled = false
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

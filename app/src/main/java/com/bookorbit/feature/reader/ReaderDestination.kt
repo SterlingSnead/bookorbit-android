@@ -27,7 +27,7 @@ enum class ReaderKind { EBOOK, PDF, COMIC }
 
 /** Select before creating a native reader VM, so web reading has only one progress/session writer. */
 @Composable
-fun ReaderDestination(kind: ReaderKind, onBack: () -> Unit, vm: ReaderHostViewModel = hiltViewModel()) {
+fun ReaderDestination(kind: ReaderKind, onBack: () -> Unit, onListen: () -> Unit, vm: ReaderHostViewModel = hiltViewModel()) {
     val preferences by vm.preferences.collectAsStateWithLifecycle()
     var useApp by rememberSaveable { mutableStateOf(false) }
     val prefs = preferences ?: return
@@ -36,9 +36,9 @@ fun ReaderDestination(kind: ReaderKind, onBack: () -> Unit, vm: ReaderHostViewMo
         ServerReaderScreen(kind, vm, onBack = onBack, onOpenApp = { useApp = true })
     } else {
         when (kind) {
-            ReaderKind.EBOOK -> ReaderScreen(onBack)
-            ReaderKind.PDF -> PdfReaderScreen(onBack)
-            ReaderKind.COMIC -> ComicReaderScreen(onBack)
+            ReaderKind.EBOOK -> ReaderScreen(onBack, onListen = onListen, volumeKeys = prefs.volumeKeys, onVolumeKeys = vm::setVolumeKeys)
+            ReaderKind.PDF -> PdfReaderScreen(onBack, volumeKeys = prefs.volumeKeys)
+            ReaderKind.COMIC -> ComicReaderScreen(onBack, volumeKeys = prefs.volumeKeys)
         }
     }
 }

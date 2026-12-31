@@ -59,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bookorbit.BuildConfig
 import com.bookorbit.core.settings.ThemeMode
 import com.bookorbit.core.settings.ReaderInterface
+import com.bookorbit.core.settings.VolumeKeyMode
 import com.bookorbit.feature.player.MAX_SKIP_SECONDS
 import com.bookorbit.feature.player.MIN_SKIP_SECONDS
 import com.bookorbit.feature.player.PreviousTrackAction
@@ -74,6 +75,7 @@ import kotlinx.coroutines.launch
 fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
     val readerInterface by vm.readerInterface.collectAsStateWithLifecycle()
     val readingFullscreen by vm.readingFullscreen.collectAsStateWithLifecycle()
+    val volumeKeys by vm.volumeKeys.collectAsStateWithLifecycle()
     val themeMode by vm.themeMode.collectAsStateWithLifecycle()
     val navItems by vm.navItems.collectAsStateWithLifecycle()
     val wifiOnly by vm.wifiOnlyDownloads.collectAsStateWithLifecycle()
@@ -155,6 +157,28 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
             }
             item {
                 SettingsRow(
+                    title = stringResource(R.string.settings_volume_keys),
+                    subtitle = stringResource(R.string.settings_volume_keys_desc),
+                    trailing = {},
+                )
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    listOf(
+                        VolumeKeyMode.OFF to R.string.rs_off,
+                        VolumeKeyMode.ON to R.string.rs_volume_on,
+                        VolumeKeyMode.REVERSED to R.string.rs_volume_reversed,
+                    ).forEachIndexed { index, (mode, label) ->
+                        SegmentedButton(
+                            selected = volumeKeys == mode,
+                            onClick = { vm.setVolumeKeys(mode) },
+                            shape = SegmentedButtonDefaults.itemShape(index, 3),
+                            icon = {},
+                            label = { Text(stringResource(label), maxLines = 2) },
+                        )
+                    }
+                }
+            }
+            item {
+                SettingsRow(
                     title = stringResource(R.string.settings_reading_fullscreen),
                     subtitle = stringResource(R.string.settings_reading_fullscreen_desc),
                     trailing = { Switch(checked = readingFullscreen, onCheckedChange = vm::setReadingFullscreen) },
@@ -191,7 +215,7 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
                     },
                 )
             }
-            val addable = NavConfig.available(navItems, vm.canUseBookDrop)
+            val addable = NavConfig.available(navItems, vm.hiddenNavItems)
             if (addable.isNotEmpty()) {
                 item {
                     Text(

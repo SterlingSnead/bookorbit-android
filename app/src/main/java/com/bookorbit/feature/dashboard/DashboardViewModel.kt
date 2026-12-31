@@ -14,6 +14,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import javax.inject.Inject
 
 @HiltViewModel
@@ -32,7 +33,11 @@ class DashboardViewModel @Inject constructor(
         /** Null when the server predates the widget endpoints (or the call failed): the strip is simply hidden. */
         val streak: ReadingStreakWidget? = null,
         val goal: ReadingGoalWidget? = null,
-    )
+        /** Seconds per day for the last seven days, oldest first; null when the server can't say. */
+        val week: Map<LocalDate, Long>? = null,
+    ) {
+        val carousel: List<BookCard> get() = carouselBooks(continueReading, continueListening)
+    }
 
     private val _ui = MutableStateFlow(UiState())
     val ui = _ui.asStateFlow()
@@ -54,6 +59,7 @@ class DashboardViewModel @Inject constructor(
                     .getOrDefault(emptyList())
 
             val readingWidgets = async { runCatching { widgets.load() }.getOrNull() }
+            val week = async { widgets.dailySeconds(7) }
             val continueReading = async { load(ScrollerType.CONTINUE_READING) }
             val continueListening = async { load(ScrollerType.CONTINUE_LISTENING) }
             val recentlyAdded = async { load(ScrollerType.RECENTLY_ADDED) }
@@ -68,7 +74,17 @@ class DashboardViewModel @Inject constructor(
                 error = failures == 3,
                 streak = readingWidgets.await()?.streak,
                 goal = readingWidgets.await()?.goal,
+                week = week.await(),
             )
         }
     }
 }
+
+const val CAROUSEL_SIZE = 5
+
+/** The books to fan out on Home: current reads and listens taking turns, each book once. */
+internal fun carouselBooks(reading: List<BookCard>, listening: List<BookCard>, limit: Int = CAROUSEL_SIZE): List<BookCard> =
+    (0 until maxOf(reading.size, listening.size))
+        .flatMap { listOfNotNull(reading.getOrNull(it), listening.getOrNull(it)) }
+        .distinctBy { it.id }
+        .take(limit)

@@ -2,7 +2,9 @@ package com.bookorbit.app
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -35,6 +37,12 @@ fun AuthenticatedApp(user: AuthUser, onSignOut: () -> Unit) {
     // manager makes this a once-per-process no-op, so recompositions and recreations are harmless.
     LaunchedEffect(Unit) { playerVm.restoreLastBook() }
 
+    // From a page to its audiobook: Back from the player then returns to the shelf, not to a stale page.
+    val switchToAudio: (Int) -> Unit = { id ->
+        playerVm.loadAndPlay(id)
+        navController.navigate(AppRoutes.PLAYER) { popUpTo(AppRoutes.MAIN) }
+    }
+
     NavHost(navController = navController, startDestination = AppRoutes.MAIN) {
         composable(AppRoutes.MAIN) {
             // Book detail lives INSIDE the shell (so the bottom bar + mini-player persist); only the
@@ -55,24 +63,53 @@ fun AuthenticatedApp(user: AuthUser, onSignOut: () -> Unit) {
         composable(
             route = AppRoutes.READER,
             arguments = listOf(navArgument("id") { type = NavType.IntType }),
-        ) {
-            ReaderDestination(ReaderKind.EBOOK, onBack = dropUnlessResumed { navController.popBackStack() })
+        ) { entry ->
+            ReaderDestination(
+                ReaderKind.EBOOK,
+                onBack = dropUnlessResumed { navController.popBackStack() },
+                onListen = { switchToAudio(entry.arguments?.getInt("id") ?: 0) },
+            )
         }
         composable(
             route = AppRoutes.PDF,
             arguments = listOf(navArgument("id") { type = NavType.IntType }),
-        ) {
-            ReaderDestination(ReaderKind.PDF, onBack = dropUnlessResumed { navController.popBackStack() })
+        ) { entry ->
+            ReaderDestination(
+                ReaderKind.PDF,
+                onBack = dropUnlessResumed { navController.popBackStack() },
+                onListen = { switchToAudio(entry.arguments?.getInt("id") ?: 0) },
+            )
         }
         composable(
             route = AppRoutes.COMIC,
             arguments = listOf(navArgument("id") { type = NavType.IntType }),
-        ) {
-            ReaderDestination(ReaderKind.COMIC, onBack = dropUnlessResumed { navController.popBackStack() })
+        ) { entry ->
+            ReaderDestination(
+                ReaderKind.COMIC,
+                onBack = dropUnlessResumed { navController.popBackStack() },
+                onListen = { switchToAudio(entry.arguments?.getInt("id") ?: 0) },
+            )
         }
         composable(AppRoutes.PLAYER) {
             PlayerScreen(onBack = dropUnlessResumed { navController.popBackStack() })
         }
+    }
+
+    // After NavHost, so its graph is set by the time this effect navigates.
+    val launchTarget by PendingLaunch.target.collectAsStateWithLifecycle()
+    LaunchedEffect(launchTarget) {
+        val target = launchTarget ?: return@LaunchedEffect
+        val route = when (target.mode) {
+            LaunchTarget.Mode.READ -> AppRoutes.reader(target.bookId)
+            LaunchTarget.Mode.PDF -> AppRoutes.pdf(target.bookId)
+            LaunchTarget.Mode.COMIC -> AppRoutes.comic(target.bookId)
+            LaunchTarget.Mode.LISTEN -> {
+                playerVm.loadAndPlay(target.bookId)
+                AppRoutes.PLAYER
+            }
+        }
+        navController.navigate(route) { popUpTo(AppRoutes.MAIN) }
+        PendingLaunch.consumed(target)
     }
 }
 

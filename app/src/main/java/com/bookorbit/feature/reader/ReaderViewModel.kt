@@ -1,5 +1,6 @@
 package com.bookorbit.feature.reader
 
+import com.bookorbit.core.model.BookFiles
 import com.bookorbit.R
 import com.bookorbit.ui.UiText
 import androidx.lifecycle.SavedStateHandle
@@ -59,6 +60,16 @@ class ReaderViewModel @Inject constructor(
         val title: String? = null,
         val resolved: ResolvedOpen? = null,
         val settings: ReaderSettings = ReaderSettings(),
+        /** False until the saved settings are in, so the page never opens with the wrong look. */
+        val settingsLoaded: Boolean = false,
+        /** True when this book has its own look instead of the shared one. */
+        val bookHasOwnSettings: Boolean = false,
+        val hasAudio: Boolean = false,
+        val pageLabel: String? = null,
+        val location: Int? = null,
+        val locationTotal: Int? = null,
+        val minutesLeft: Int? = null,
+        val fraction: Double = 0.0,
         val toc: List<TocItem> = emptyList(),
         val chapterTitle: String? = null,
         val percentage: Int = 0,
@@ -101,10 +112,12 @@ class ReaderViewModel @Inject constructor(
 
     private fun load() {
         viewModelScope.launch {
-            val settings = settingsStore.load()
+            val shared = settingsStore.load()
+            val own = settingsStore.loadForBook(bookId)
+            val settings = own?.withControlsOf(shared) ?: shared
             // Coach the paginated tap-zones once (they're invisible by design).
             val showHint = settings.flow == "paginated" && !settingsStore.hasSeenPagingHint()
-            _ui.update { it.copy(settings = settings, showPagingHint = showHint) }
+            _ui.update { it.copy(settings = settings, settingsLoaded = true, bookHasOwnSettings = own != null, showPagingHint = showHint) }
 
             // Fall back to the offline-downloaded copy when the network is unavailable.
             val book = runCatching { bookRepo.detail(bookId) }.getOrNull() ?: downloads.cachedBook(bookId)
@@ -112,7 +125,7 @@ class ReaderViewModel @Inject constructor(
                 _ui.update { it.copy(loadingFile = false, error = UiText.of(R.string.reader_err_load_book)) }
                 return@launch
             }
-            _ui.update { it.copy(title = book.title) }
+            _ui.update { it.copy(title = book.title, hasAudio = BookFiles.isAudiobook(book)) }
 
             try {
                 val resolved = source.resolve(book)
@@ -151,9 +164,15 @@ class ReaderViewModel @Inject constructor(
         }
     }
 
-    fun onRelocate(cfi: String?, fraction: Double?, chapterTitle: String?) {
+    fun onRelocate(event: ReaderEvent.Relocate) {
+        val (cfi, fraction, chapterTitle) = event
         _ui.update {
             it.copy(
+                pageLabel = event.pageLabel,
+                location = event.location,
+                locationTotal = event.locationTotal,
+                minutesLeft = event.minutesLeft,
+                fraction = fraction ?: it.fraction,
                 chapterTitle = chapterTitle ?: it.chapterTitle,
                 percentage = fraction?.let { f -> (f * 100).roundToInt() } ?: it.percentage,
             )
@@ -311,7 +330,24 @@ class ReaderViewModel @Inject constructor(
 
     fun updateSettings(settings: ReaderSettings) {
         _ui.update { it.copy(settings = settings) }
-        viewModelScope.launch { settingsStore.save(settings) }
+        viewModelScope.launch {
+            if (_ui.value.bookHasOwnSettings) {
+                settingsStore.saveForBook(bookId, settings)
+                settingsStore.save(settingsStore.load().withControlsOf(settings))
+            } else {
+                settingsStore.save(settings)
+            }
+        }
+    }
+
+    /** Give this book its own look (starting from the current one), or make the current look everyone's. */
+    fun setBookHasOwnSettings(own: Boolean) {
+        val settings = _ui.value.settings
+        _ui.update { it.copy(bookHasOwnSettings = own) }
+        viewModelScope.launch {
+            settingsStore.saveForBook(bookId, settings.takeIf { own })
+            if (!own) settingsStore.save(settings)
+        }
     }
 
     fun dismissPagingHint() {

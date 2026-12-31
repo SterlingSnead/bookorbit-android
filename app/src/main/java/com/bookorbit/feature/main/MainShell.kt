@@ -28,11 +28,12 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -56,6 +57,9 @@ import com.bookorbit.feature.dashboard.DashboardScreen
 import com.bookorbit.feature.downloads.DownloadsScreen
 import com.bookorbit.feature.notes.NotesScreen
 import com.bookorbit.feature.player.MiniPlayer
+import com.bookorbit.feature.requests.ReleasePickerScreen
+import com.bookorbit.feature.requests.RequestDetailScreen
+import com.bookorbit.feature.requests.RequestsScreen
 import com.bookorbit.feature.search.SearchScreen
 import com.bookorbit.feature.series.SeriesBooksScreen
 import com.bookorbit.feature.settings.SettingsScreen
@@ -69,9 +73,14 @@ internal object SubRoute {
     const val DOWNLOADS = "downloads"
     const val BOOK_DROP = "bookdrop"
     const val SETTINGS = "settings"
+    const val REQUESTS = "requests"
+    const val REQUEST = "requests/{id}"
+    const val RELEASES = "requests/{id}/releases"
     const val BOOK_DETAIL = "book/{id}"
     const val AUTHOR = "author/{id}?name={name}"
     const val SERIES = "series/{id}?name={name}"
+    fun request(id: Int) = "requests/$id"
+    fun releases(id: Int) = "requests/$id/releases"
     fun bookDetail(id: Int) = "book/$id"
     fun author(id: Int, name: String) = "author/$id?name=${Uri.encode(name)}"
     fun series(id: Int, name: String) = "series/$id?name=${Uri.encode(name)}"
@@ -80,6 +89,9 @@ internal object SubRoute {
 
 /** At and above this width the shell uses a navigation rail and caps single-column content. */
 const val WIDE_BREAKPOINT_DP = 600
+
+/** Screens opened from another one, which get a back button in the shared bar. */
+private val BACK_ROUTES = setOf(SubRoute.AUTHOR, SubRoute.SERIES, SubRoute.REQUEST, SubRoute.RELEASES)
 
 /** Start destination of the book pane: nothing selected yet. */
 private const val PANE_EMPTY = "pane-empty"
@@ -104,10 +116,10 @@ fun MainShell(
     val configured by vm.navItems.collectAsStateWithLifecycle()
     // Wait for the saved bar so the app opens on the user's first item rather than flashing Home.
     val navItems = configured ?: run { Box(Modifier.fillMaxSize()); return }
-    val canUseBookDrop = user.canUseBookDrop()
-    val bar = NavConfig.visible(navItems, canUseBookDrop)
+    val hidden = user.hiddenNavItems()
+    val bar = NavConfig.visible(navItems, hidden)
     val barRoutes = bar.map { it.route }.toSet()
-    val unpinned = NavConfig.available(bar, canUseBookDrop).filter { it != NavItem.YOU }
+    val unpinned = NavConfig.available(bar, hidden).filter { it != NavItem.YOU }
     val startRoute = remember { bar.first().route }
     val tabNav = rememberNavController()
     // Tablets, unfolded foldables and landscape phones: a navigation rail beats a bottom bar.
@@ -152,6 +164,8 @@ fun MainShell(
     val selectedRoute = when {
         currentRoute in barRoutes -> currentRoute
         openedFromYou -> NavItem.YOU.route
+        currentRoute == SubRoute.REQUEST || currentRoute == SubRoute.RELEASES ->
+            if (NavItem.REQUESTS.route in barRoutes) NavItem.REQUESTS.route else NavItem.YOU.route
         else -> currentRoute
     }
 
@@ -165,18 +179,26 @@ fun MainShell(
         SubRoute.DOWNLOADS -> stringResource(R.string.title_downloads)
         SubRoute.BOOK_DROP -> stringResource(R.string.title_book_drop)
         SubRoute.SETTINGS -> stringResource(R.string.title_settings)
+        SubRoute.REQUESTS -> stringResource(R.string.title_requests)
+        SubRoute.REQUEST -> stringResource(R.string.title_request)
+        SubRoute.RELEASES -> stringResource(R.string.title_releases)
         SubRoute.AUTHOR, SubRoute.SERIES -> backStackEntry?.arguments?.getString("name").orEmpty()
         else -> stringResource(R.string.app_name)
     }
 
-    // Home draws its own greeting header and book detail its own bar; the rest share this one. It sits
+    // Home and Library draw their own headers and book detail its own bar; the rest share this one. It sits
     // above the list column only, so in two-pane mode the book pane keeps the full height beside it.
     val appBar: @Composable () -> Unit = {
-        if (!isBookDetail && (currentRoute != NavItem.HOME.route || openedFromYou)) {
+        val ownHeader = currentRoute == NavItem.HOME.route || currentRoute == NavItem.LIBRARY.route
+        if (!isBookDetail && (!ownHeader || openedFromYou)) {
             TopAppBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.background,
+                ),
                 navigationIcon = {
-                    if (openedFromYou || currentRoute == SubRoute.AUTHOR || currentRoute == SubRoute.SERIES) {
+                    if (openedFromYou || currentRoute in BACK_ROUTES) {
                         IconButton(onClick = { tabNav.popBackStack() }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                         }
@@ -192,16 +214,7 @@ fun MainShell(
                 MiniPlayer(onOpenPlayer = onOpenPlayer)
                 // On wide windows the tabs move to a rail on the left instead.
                 if (!wide) {
-                    NavigationBar {
-                        bar.forEach { tab ->
-                            NavigationBarItem(
-                                selected = selectedRoute == tab.route,
-                                onClick = { navigateTab(tab.route) },
-                                icon = { Icon(tab.icon(), contentDescription = stringResource(tab.labelRes())) },
-                                label = { Text(stringResource(tab.labelRes()), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            )
-                        }
-                    }
+                    FloatingTabBar(bar, selectedRoute, onSelect = { navigateTab(it.route) })
                 }
             }
         },
@@ -229,7 +242,7 @@ fun MainShell(
       }
       Row(Modifier.padding(padding).consumeWindowInsets(padding)) {
         if (wide) {
-            NavigationRail {
+            NavigationRail(containerColor = MaterialTheme.colorScheme.background) {
                 Spacer(Modifier.weight(1f))
                 bar.forEach { tab ->
                     NavigationRailItem(
@@ -258,12 +271,17 @@ fun MainShell(
                     DashboardScreen(
                         userName = user.name ?: user.username,
                         onOpenProfile = { navigateTab(NavItem.YOU.route) },
+                        onOpenStats = { tabNav.navigate(SubRoute.STATS) { launchSingleTop = true } },
                         onBookClick = onBookClick,
+                        onRead = onOpenReader,
+                        onReadPdf = onOpenPdf,
+                        onReadComic = onOpenComic,
+                        onListen = onListen,
                     )
                 }
             }
             composable(NavItem.LIBRARY.route) {
-                LibraryHubScreen(onBookClick = onListBookClick, onAuthorClick = onAuthorClick, onSeriesClick = onSeriesClick)
+                LibraryHubScreen(onSearch = { navigateTab(NavItem.SEARCH.route) }, showsStatusBar = !openedFromYou, onBookClick = onListBookClick, onAuthorClick = onAuthorClick, onSeriesClick = onSeriesClick)
             }
             composable(
                 route = SubRoute.AUTHOR,
@@ -296,6 +314,7 @@ fun MainShell(
                     updateAvailable = appInfo?.updateAvailable == true,
                     latestVersion = appInfo?.latestVersion,
                     unpinned = unpinned,
+                    serverHost = vm.serverHost,
                     onOpen = { item -> tabNav.navigate(item.route) },
                     onSignOut = onSignOut,
                 )
@@ -304,6 +323,27 @@ fun MainShell(
             composable(SubRoute.STATS) { CenteredContent { StatsScreen() } }
             composable(SubRoute.DOWNLOADS) { DownloadsScreen(onBookClick = onListBookClick) }
             composable(SubRoute.BOOK_DROP) { BookDropScreen() }
+            composable(SubRoute.REQUESTS) {
+                CenteredContent {
+                    RequestsScreen(
+                        onOpenRequest = { tabNav.navigate(SubRoute.request(it)) },
+                        onPickRelease = { tabNav.navigate(SubRoute.releases(it)) },
+                        onOpenBook = onBookClick,
+                    )
+                }
+            }
+            composable(route = SubRoute.REQUEST, arguments = listOf(navArgument("id") { type = NavType.IntType })) {
+                CenteredContent {
+                    RequestDetailScreen(
+                        onPickRelease = { tabNav.navigate(SubRoute.releases(it)) { launchSingleTop = true } },
+                        onOpenRequest = { tabNav.navigate(SubRoute.request(it)) },
+                        onOpenBook = onBookClick,
+                    )
+                }
+            }
+            composable(route = SubRoute.RELEASES, arguments = listOf(navArgument("id") { type = NavType.IntType })) {
+                CenteredContent { ReleasePickerScreen(onSent = { tabNav.popBackStack() }) }
+            }
             composable(SubRoute.SETTINGS) { CenteredContent { SettingsScreen() } }
             composable(
                 route = SubRoute.BOOK_DETAIL,

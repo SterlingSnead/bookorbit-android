@@ -10,6 +10,8 @@ import com.bookorbit.core.model.BookCard
 import com.bookorbit.core.model.Library
 import com.bookorbit.core.paging.BookPagingSource
 import com.bookorbit.core.paging.DEFAULT_PAGE_SIZE
+import com.bookorbit.core.settings.AppSettingsStore
+import com.bookorbit.core.settings.GridStyle
 import com.bookorbit.feature.browse.BrowseRepository
 import com.bookorbit.feature.library.filters.CatalogKind
 import com.bookorbit.feature.library.filters.LibraryFilters
@@ -24,7 +26,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -32,6 +36,7 @@ import javax.inject.Inject
 class LibrariesViewModel @Inject constructor(
     private val repo: BrowseRepository,
     private val prefsStore: FilterPrefsStore,
+    private val appSettings: AppSettingsStore,
 ) : ViewModel() {
 
     private val _libraries = MutableStateFlow<List<Library>>(emptyList())
@@ -59,6 +64,12 @@ class LibrariesViewModel @Inject constructor(
                 if (id == null) emptyFlow() else pagerFor(id, filters, sort)
             }
             .cachedIn(viewModelScope)
+
+    val gridStyle = appSettings.gridStyle.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GridStyle())
+
+    fun setGridStyle(style: GridStyle) {
+        viewModelScope.launch { appSettings.setGridStyle(style) }
+    }
 
     init {
         loadLibraries()

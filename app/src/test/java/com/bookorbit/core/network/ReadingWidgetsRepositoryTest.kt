@@ -2,7 +2,11 @@ package com.bookorbit.core.network
 
 import com.bookorbit.core.model.DashboardWidgetRequest
 import com.bookorbit.core.model.DashboardWidgetResponse
+import com.bookorbit.core.model.ReadingCalendar
+import com.bookorbit.core.model.ReadingCalendarDay
 import com.bookorbit.core.model.ReadingGoalWidget
+import com.bookorbit.core.model.UserDailyReading
+import java.time.LocalDate
 import com.bookorbit.core.model.ReadingStreakWidget
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -77,6 +81,26 @@ class ReadingWidgetsRepositoryTest {
         }
         coVerify(exactly = 0) { api.getReadingStreak() }
         coVerify(exactly = 0) { api.getReadingGoal() }
+    }
+
+    @Test
+    fun `the week adds reading and listening and fills quiet days with zero`() = runTest {
+        coEvery { api.getReadingCalendar(any()) } returns ReadingCalendar(
+            listOf(ReadingCalendarDay("2026-12-30", 600.0, 1200.0), ReadingCalendarDay("2026-12-28", 60.0), ReadingCalendarDay("2026-01-01", 9.0)),
+        )
+        val week = repo.dailySeconds(3, LocalDate.of(2026, 12, 30))!!
+        assertEquals(listOf(60L, 0L, 1800L), week.values.toList())
+        assertEquals(LocalDate.of(2026, 12, 28), week.keys.first())
+        coVerify(exactly = 0) { api.getDailyReading(any()) }
+    }
+
+    @Test
+    fun `older servers give the week from daily reading, and none at all is null`() = runTest {
+        coEvery { api.getReadingCalendar(any()) } throws httpError(404)
+        coEvery { api.getDailyReading(any()) } returns listOf(UserDailyReading("2026-12-30T00:00:00Z", 120))
+        assertEquals(listOf(0L, 120L), repo.dailySeconds(2, LocalDate.of(2026, 12, 30))!!.values.toList())
+        coEvery { api.getDailyReading(any()) } throws httpError(500)
+        assertNull(repo.dailySeconds(2))
     }
 
     @Test

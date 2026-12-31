@@ -27,6 +27,7 @@ import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
 import com.bookorbit.core.model.BookCard
+import com.bookorbit.core.settings.GridStyle
 
 /**
  * Shared adaptive-column, paged book grid with pull-to-refresh, an append spinner, and an empty state,
@@ -39,6 +40,7 @@ fun BookGrid(
     onBookClick: (Int) -> Unit,
     emptyText: String,
     modifier: Modifier = Modifier,
+    style: GridStyle = GridStyle(),
 ) {
     val refreshing = items.loadState.refresh is LoadState.Loading
     PullToRefreshBox(
@@ -48,10 +50,14 @@ fun BookGrid(
     ) {
         LazyVerticalGrid(
             // ~3 columns on a phone; more on tablets/landscape instead of 3 stretched cards.
-            columns = GridCells.Adaptive(minSize = 110.dp),
-            contentPadding = PaddingValues(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            columns = when {
+                style.list -> GridCells.Fixed(1)
+                style.columns == 2 -> GridCells.Adaptive(minSize = 150.dp)
+                else -> GridCells.Adaptive(minSize = 100.dp)
+            },
+            contentPadding = if (style.list) PaddingValues(vertical = 4.dp) else PaddingValues(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(if (style.list) 0.dp else 18.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
             items(
@@ -59,7 +65,11 @@ fun BookGrid(
                 key = items.itemKey { it.id },
             ) { index ->
                 items[index]?.let { book ->
-                    BookCard(book = book, onClick = { onBookClick(book.id) })
+                    if (style.list) {
+                        BookRow(book, onClick = { onBookClick(book.id) })
+                    } else {
+                        BookCard(book, onClick = { onBookClick(book.id) }, showTitle = style.showTitles, showAuthor = style.showAuthors)
+                    }
                 }
             }
 
