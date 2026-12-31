@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The cream page, so opening the app in light mode does not flash black (very visible on e-ink). -->
+    <color name="background">#FFF6F1E6</color>
+</resources>

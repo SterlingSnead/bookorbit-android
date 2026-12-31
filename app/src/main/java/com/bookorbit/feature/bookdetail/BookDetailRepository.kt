@@ -7,6 +7,7 @@ import com.bookorbit.core.db.PendingReadStatusEntity
 import com.bookorbit.core.model.BookAnnotation
 import com.bookorbit.core.model.BookDetail
 import com.bookorbit.core.model.BookRecommendation
+import com.bookorbit.core.model.BookSessionStats
 import com.bookorbit.core.model.CollectionBookIds
 import com.bookorbit.core.model.CollectionWithMembership
 import com.bookorbit.core.model.SetRatingRequest
@@ -32,6 +33,9 @@ class BookDetailRepository @Inject constructor(
     suspend fun recommendations(id: Int): List<BookRecommendation> = api.getRecommendations(id)
 
     suspend fun highlights(id: Int): List<BookAnnotation> = api.getAnnotations(id)
+
+    /** Time and session totals for this book, or null when the server can't give them. */
+    suspend fun sessionStats(id: Int): BookSessionStats? = runCatching { api.getBookSessions(id).stats }.getOrNull()
 
     /** Reading position (0-100) for one file, or null if it has none or the call fails. */
     suspend fun fileProgress(fileId: Int): Double? = runCatching { api.getFileProgress(fileId)?.percentage }.getOrNull()

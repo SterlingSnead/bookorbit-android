@@ -2,13 +2,13 @@ package com.bookorbit.feature.main
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DownloadForOffline
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LocalLibrary
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.LocalLibrary
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -47,15 +47,15 @@ fun NavItem.labelRes(): Int = when (this) {
 }
 
 fun NavItem.icon(): ImageVector = when (this) {
-    NavItem.HOME -> Icons.Outlined.Home
-    NavItem.LIBRARY -> Icons.Outlined.LocalLibrary
+    NavItem.HOME -> Icons.Filled.Home
+    NavItem.LIBRARY -> Icons.Filled.LocalLibrary
     NavItem.SEARCH -> Icons.Outlined.Search
     NavItem.NOTES -> Icons.Outlined.EditNote
     NavItem.STATS -> Icons.Outlined.BarChart
-    NavItem.DOWNLOADS -> Icons.Filled.Download
+    NavItem.DOWNLOADS -> Icons.Filled.DownloadForOffline
     NavItem.BOOK_DROP -> Icons.Outlined.Inbox
     NavItem.SETTINGS -> Icons.Outlined.Settings
-    NavItem.YOU -> Icons.Outlined.Person
+    NavItem.YOU -> Icons.Filled.MoreHoriz
 }
 
 /**
@@ -64,7 +64,7 @@ fun NavItem.icon(): ImageVector = when (this) {
  */
 object NavConfig {
     const val MAX_ITEMS = 5
-    val DEFAULT = listOf(NavItem.HOME, NavItem.LIBRARY, NavItem.SEARCH, NavItem.NOTES, NavItem.YOU)
+    val DEFAULT = listOf(NavItem.HOME, NavItem.LIBRARY, NavItem.DOWNLOADS, NavItem.YOU, NavItem.SEARCH)
 
     fun parse(raw: String?): List<NavItem> {
         val items = raw.orEmpty().split(',')
