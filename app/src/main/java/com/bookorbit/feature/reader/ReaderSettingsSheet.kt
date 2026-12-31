@@ -67,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bookorbit.R
 import com.bookorbit.core.settings.VolumeKeyMode
+import com.bookorbit.ui.components.Choices
 import kotlin.math.roundToInt
 
 private enum class PanelTab(@StringRes val label: Int, val icon: ImageVector) {
@@ -331,33 +332,6 @@ private fun ZonePicture(zones: String) {
                 TapAction.MENU -> Color.Transparent
             }
             Box(Modifier.weight(1f).heightIn(min = 40.dp).background(color))
-        }
-    }
-}
-
-/** One of several, side by side in a pill. */
-@Composable
-private fun Choices(labels: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
-    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.secondaryContainer).padding(4.dp)) {
-        labels.forEachIndexed { i, label ->
-            Box(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(if (i == selected) MaterialTheme.colorScheme.surface else Color.Transparent)
-                    .selectable(i == selected, role = Role.RadioButton) { onSelect(i) }
-                    .heightIn(min = 40.dp)
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (i == selected) FontWeight.Bold else FontWeight.Medium,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                )
-            }
         }
     }
 }
