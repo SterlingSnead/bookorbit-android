@@ -1,5 +1,9 @@
 # BookOrbit — Android (native)
 
+> **This is a modified version of BookOrbit and is not an official BookOrbit release.** Changed 30 December 2026
+> by Sterling Snead: a new look for paper-like screens, volume-button page turning, more reading settings, and
+> opening a book straight from a home-screen launcher. Licensed under the GNU AGPL v3, like the original.
+
 ## No longer maintained
 
 This project will no longer be maintained. I am ending development because BookOrbit's server

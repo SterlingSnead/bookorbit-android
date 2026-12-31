@@ -88,6 +88,9 @@ class ReaderController {
     fun next() = command(buildJsonObject { put("type", "next") }.toString())
     fun prev() = command(buildJsonObject { put("type", "prev") }.toString())
 
+    fun nextChapter() = command(buildJsonObject { put("type", "nextChapter") }.toString())
+    fun prevChapter() = command(buildJsonObject { put("type", "prevChapter") }.toString())
+
     /** Replace the set of highlights drawn in the page. Only CFI-anchored, resolvable ones are drawn. */
     fun setAnnotations(items: List<BookAnnotation>) {
         val arr = kotlinx.serialization.json.buildJsonArray {

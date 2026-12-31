@@ -19,6 +19,7 @@ import com.bookorbit.core.settings.AppSettingsStore
 import com.bookorbit.core.settings.DownloadLocationStore
 import com.bookorbit.core.settings.ThemeMode
 import com.bookorbit.core.settings.ReaderInterface
+import com.bookorbit.core.settings.VolumeKeyMode
 import com.bookorbit.feature.downloads.DownloadsRepository
 import com.bookorbit.feature.player.AudioSettingsStore
 import com.bookorbit.feature.player.DEFAULT_SPEED
@@ -58,6 +59,13 @@ class SettingsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReaderInterface.APP)
     val readingFullscreen = appSettings.readingFullscreen
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    val volumeKeys = appSettings.volumeKeys
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), VolumeKeyMode.ON)
+
+    fun setVolumeKeys(mode: VolumeKeyMode) {
+        viewModelScope.launch { appSettings.setVolumeKeys(mode) }
+    }
 
     fun setReaderInterface(value: ReaderInterface) {
         viewModelScope.launch { appSettings.setReaderInterface(value) }

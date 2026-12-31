@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.BadgedBox
@@ -23,6 +25,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import com.bookorbit.core.settings.GridStyle
+import com.bookorbit.feature.library.filters.SORT_OPTIONS
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +56,7 @@ fun LibrariesScreen(
     val selectedId by vm.selectedId.collectAsStateWithLifecycle()
     val filters by vm.filters.collectAsStateWithLifecycle()
     val sort by vm.sort.collectAsStateWithLifecycle()
+    val gridStyle by vm.gridStyle.collectAsStateWithLifecycle()
     val books = vm.books.collectAsLazyPagingItems()
 
     val selected = libraries.firstOrNull { it.id == selectedId }
@@ -57,33 +66,32 @@ fun LibrariesScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .clickable(enabled = libraries.size > 1) { pickerOpen = true },
+                    .heightIn(min = 48.dp)
+                    .clickable(enabled = libraries.size > 1, onClickLabel = stringResource(R.string.choose_library)) { pickerOpen = true },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    selected?.name ?: stringResource(R.string.lib_default_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (libraries.size > 1) Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null)
+                selected?.bookCount?.let { count ->
                     Text(
-                        selected?.name ?: stringResource(R.string.lib_default_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
+                        "  ·  " + pluralStringResource(R.plurals.lib_book_count, count, count),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
                     )
-                    selected?.bookCount?.let { count ->
-                        Text(
-                            pluralStringResource(R.plurals.lib_book_count, count, count),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                if (libraries.size > 1) {
-                    Icon(Icons.Filled.ArrowDropDown, contentDescription = stringResource(R.string.choose_library))
                 }
                 DropdownMenu(expanded = pickerOpen, onDismissRequest = { pickerOpen = false }) {
                     libraries.forEach { lib ->
@@ -97,14 +105,15 @@ fun LibrariesScreen(
                     }
                 }
             }
-
-            IconButton(onClick = { sheetOpen = true }, enabled = selectedId != null) {
+            TextButton(onClick = { sheetOpen = true }, enabled = selectedId != null) {
                 BadgedBox(badge = { if (activeFilterCount > 0) Badge { Text("$activeFilterCount") } }) {
-                    Icon(Icons.Filled.FilterList, contentDescription = stringResource(R.string.filter_and_sort))
+                    Icon(Icons.Filled.SwapVert, contentDescription = stringResource(R.string.filter_and_sort))
                 }
+                val label = SORT_OPTIONS.firstOrNull { it.first == sort.field }?.second ?: R.string.sort_title
+                Text(stringResource(label), fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
             }
+            ViewOptions(gridStyle, vm::setGridStyle)
         }
-        HorizontalDivider()
 
         when (status) {
             LibrariesViewModel.Status.ERROR -> Column(
@@ -135,6 +144,7 @@ fun LibrariesScreen(
                 items = books,
                 onBookClick = onBookClick,
                 emptyText = stringResource(R.string.no_books_in_this_library),
+                style = gridStyle,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -152,4 +162,34 @@ fun LibrariesScreen(
             onDismiss = { sheetOpen = false },
         )
     }
+}
+
+/** Grid or list, how many across, and what is written under each cover. */
+@Composable
+private fun ViewOptions(style: GridStyle, onChange: (GridStyle) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreHoriz, contentDescription = stringResource(R.string.lib_view_options)) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            Option(R.string.lib_view_grid, !style.list) { onChange(style.copy(list = false)) }
+            Option(R.string.lib_view_list, style.list) { onChange(style.copy(list = true)) }
+            if (!style.list) {
+                HorizontalDivider()
+                Option(R.string.lib_two_columns, style.columns == 2) { onChange(style.copy(columns = 2)) }
+                Option(R.string.lib_three_columns, style.columns != 2) { onChange(style.copy(columns = 3)) }
+                HorizontalDivider()
+                Option(R.string.lib_show_titles, style.showTitles) { onChange(style.copy(showTitles = !style.showTitles)) }
+                Option(R.string.lib_show_authors, style.showAuthors) { onChange(style.copy(showAuthors = !style.showAuthors)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Option(label: Int, on: Boolean, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(stringResource(label), style = MaterialTheme.typography.bodyLarge) },
+        leadingIcon = { if (on) Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.selected)) },
+        onClick = onClick,
+    )
 }

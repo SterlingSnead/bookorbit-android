@@ -21,8 +21,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,7 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bookorbit.core.model.SourceDistribution
-import com.bookorbit.feature.dashboard.StatsStrip
+import com.bookorbit.feature.dashboard.WeekCard
+import com.bookorbit.ui.components.OrbitCard
+import com.bookorbit.ui.components.SectionTitle
 import java.time.DayOfWeek
 import java.time.LocalDate
 
@@ -58,6 +58,7 @@ fun StatsScreen(vm: StatsViewModel = hiltViewModel()) {
             }
         }
         else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            WeekCard(week = ui.daily.entries.toList().takeLast(7).associate { it.key to it.value }.ifEmpty { null }, streak = ui.streak, goal = ui.goal, onClick = null)
             ui.summary?.let { s ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Tile(stringResource(R.string.started), s.startedBooks.toString(), Modifier.weight(1f))
@@ -69,7 +70,6 @@ fun StatsScreen(vm: StatsViewModel = hiltViewModel()) {
                 }
             }
 
-            StatsStrip(streak = ui.streak, goal = ui.goal)
 
             if (ui.daily.isNotEmpty()) {
                 val last30 = ui.daily.entries.toList().takeLast(30)
@@ -79,7 +79,7 @@ fun StatsScreen(vm: StatsViewModel = hiltViewModel()) {
                     stringResource(R.string.total_a_day, formatSeconds(total), formatSeconds(total / 30)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier.padding(horizontal = 24.dp),
                 )
                 BarChart(last30.map { it.value }, Modifier.fillMaxWidth().padding(16.dp).height(110.dp))
 
@@ -97,27 +97,12 @@ fun StatsScreen(vm: StatsViewModel = hiltViewModel()) {
 
 @Composable
 private fun Tile(label: String, value: String, modifier: Modifier) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(12.dp)) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+    OrbitCard(modifier) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         }
     }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp),
-    )
 }
 
 @Composable
@@ -189,7 +174,7 @@ private val SOURCE_LABELS = mapOf(
     "kobo" to R.string.stats_src_kobo,
 )
 
-private val SOURCE_COLORS = listOf(Color(0xFF4A9EFF), Color(0xFF4ADE80), Color(0xFFFB923C), Color(0xFFF472B6), Color(0xFFC084FC), Color(0xFF22D3EE))
+private val SOURCE_COLORS = listOf(Color(0xFF94701F), Color(0xFF2F7396), Color(0xFFB4532A), Color(0xFF4B7F52), Color(0xFF7A5AA0), Color(0xFF8A8271))
 
 @Composable
 private fun SourceSplit(dist: SourceDistribution, modifier: Modifier) {
