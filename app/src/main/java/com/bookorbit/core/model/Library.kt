@@ -10,6 +10,10 @@ data class Library(
     val displayOrder: Int = 0,
     val bookCount: Int? = null,
     val folders: List<LibraryFolder> = emptyList(),
+    /** Nothing can be added to a read-only library. */
+    val readOnly: Boolean = false,
+    /** The formats the library lets in; empty lets in everything. */
+    val allowedFormats: List<String> = emptyList(),
     val createdAt: String,
     val updatedAt: String,
 )

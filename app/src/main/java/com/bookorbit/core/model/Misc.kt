@@ -12,6 +12,8 @@ data class AppInfo(
     val updateAvailable: Boolean? = null,
     val latestVersion: String? = null,
     val bookDockPath: String? = null,
+    /** What the server says it can do; absent on older ones. */
+    val features: List<String> = emptyList(),
 )
 
 /** Catalog typeahead rows (`GET /metadata/{authors,genres,tags,languages}`) return `{ name }`. */

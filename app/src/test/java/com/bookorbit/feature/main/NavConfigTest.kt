@@ -57,9 +57,9 @@ class NavConfigTest {
     @Test
     fun `Book Drop is hidden and not offered without access`() {
         val items = listOf(NavItem.HOME, NavItem.BOOK_DROP, NavItem.YOU)
-        assertEquals(listOf(NavItem.HOME, NavItem.YOU), NavConfig.visible(items, canUseBookDrop = false))
-        assertEquals(items, NavConfig.visible(items, canUseBookDrop = true))
-        assertFalse(NavItem.BOOK_DROP in NavConfig.available(NavConfig.DEFAULT, canUseBookDrop = false))
-        assertTrue(NavItem.BOOK_DROP in NavConfig.available(NavConfig.DEFAULT, canUseBookDrop = true))
+        assertEquals(listOf(NavItem.HOME, NavItem.YOU), NavConfig.visible(items, hidden = setOf(NavItem.BOOK_DROP)))
+        assertEquals(items, NavConfig.visible(items, hidden = emptySet()))
+        assertFalse(NavItem.BOOK_DROP in NavConfig.available(NavConfig.DEFAULT, hidden = setOf(NavItem.BOOK_DROP)))
+        assertTrue(NavItem.BOOK_DROP in NavConfig.available(NavConfig.DEFAULT, hidden = emptySet()))
     }
 }
