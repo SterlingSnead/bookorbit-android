@@ -28,11 +28,12 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -169,12 +170,17 @@ fun MainShell(
         else -> stringResource(R.string.app_name)
     }
 
-    // Home draws its own greeting header and book detail its own bar; the rest share this one. It sits
+    // Home and Library draw their own headers and book detail its own bar; the rest share this one. It sits
     // above the list column only, so in two-pane mode the book pane keeps the full height beside it.
     val appBar: @Composable () -> Unit = {
-        if (!isBookDetail && (currentRoute != NavItem.HOME.route || openedFromYou)) {
+        val ownHeader = currentRoute == NavItem.HOME.route || currentRoute == NavItem.LIBRARY.route
+        if (!isBookDetail && (!ownHeader || openedFromYou)) {
             TopAppBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.background,
+                ),
                 navigationIcon = {
                     if (openedFromYou || currentRoute == SubRoute.AUTHOR || currentRoute == SubRoute.SERIES) {
                         IconButton(onClick = { tabNav.popBackStack() }) {
@@ -192,16 +198,7 @@ fun MainShell(
                 MiniPlayer(onOpenPlayer = onOpenPlayer)
                 // On wide windows the tabs move to a rail on the left instead.
                 if (!wide) {
-                    NavigationBar {
-                        bar.forEach { tab ->
-                            NavigationBarItem(
-                                selected = selectedRoute == tab.route,
-                                onClick = { navigateTab(tab.route) },
-                                icon = { Icon(tab.icon(), contentDescription = stringResource(tab.labelRes())) },
-                                label = { Text(stringResource(tab.labelRes()), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            )
-                        }
-                    }
+                    FloatingTabBar(bar, selectedRoute, onSelect = { navigateTab(it.route) })
                 }
             }
         },
@@ -229,7 +226,7 @@ fun MainShell(
       }
       Row(Modifier.padding(padding).consumeWindowInsets(padding)) {
         if (wide) {
-            NavigationRail {
+            NavigationRail(containerColor = MaterialTheme.colorScheme.background) {
                 Spacer(Modifier.weight(1f))
                 bar.forEach { tab ->
                     NavigationRailItem(
@@ -258,12 +255,17 @@ fun MainShell(
                     DashboardScreen(
                         userName = user.name ?: user.username,
                         onOpenProfile = { navigateTab(NavItem.YOU.route) },
+                        onOpenStats = { tabNav.navigate(SubRoute.STATS) { launchSingleTop = true } },
                         onBookClick = onBookClick,
+                        onRead = onOpenReader,
+                        onReadPdf = onOpenPdf,
+                        onReadComic = onOpenComic,
+                        onListen = onListen,
                     )
                 }
             }
             composable(NavItem.LIBRARY.route) {
-                LibraryHubScreen(onBookClick = onListBookClick, onAuthorClick = onAuthorClick, onSeriesClick = onSeriesClick)
+                LibraryHubScreen(onSearch = { navigateTab(NavItem.SEARCH.route) }, showsStatusBar = !openedFromYou, onBookClick = onListBookClick, onAuthorClick = onAuthorClick, onSeriesClick = onSeriesClick)
             }
             composable(
                 route = SubRoute.AUTHOR,
@@ -296,6 +298,7 @@ fun MainShell(
                     updateAvailable = appInfo?.updateAvailable == true,
                     latestVersion = appInfo?.latestVersion,
                     unpinned = unpinned,
+                    serverHost = vm.serverHost,
                     onOpen = { item -> tabNav.navigate(item.route) },
                     onSignOut = onSignOut,
                 )

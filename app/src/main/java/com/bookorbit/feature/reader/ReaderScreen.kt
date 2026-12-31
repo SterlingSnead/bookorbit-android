@@ -3,6 +3,10 @@ package com.bookorbit.feature.reader
 import com.bookorbit.ui.asString
 import androidx.compose.ui.res.stringResource
 import com.bookorbit.R
+import com.bookorbit.core.settings.VolumeKeyMode
+import androidx.activity.compose.BackHandler
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -10,20 +14,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.FormatQuote
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Button
@@ -44,7 +41,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,9 +50,15 @@ import kotlinx.coroutines.withContext
 @Composable
 fun ReaderScreen(
     onBack: () -> Unit,
+    onListen: () -> Unit,
+    volumeKeys: VolumeKeyMode,
+    onVolumeKeys: (VolumeKeyMode) -> Unit,
     vm: ReaderViewModel = hiltViewModel(),
 ) {
-    val ui by vm.ui.collectAsStateWithLifecycle()
+    val state by vm.ui.collectAsStateWithLifecycle()
+    // "Auto" pages follow the app: dark app, dark page.
+    val appIsDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val ui = remember(state, appIsDark) { state.copy(settings = state.settings.resolved(appIsDark)) }
     val controller = remember { ReaderController() }
     var ready by remember { mutableStateOf(false) }
     var opened by remember { mutableStateOf(false) }
@@ -76,25 +78,36 @@ fun ReaderScreen(
     onTap.value = { x ->
         when {
             ui.toolbar != null -> vm.dismissToolbar()
-            ui.settings.flow == "paginated" && x < 0.3 -> controller.prev()
-            ui.settings.flow == "paginated" && x > 0.7 -> controller.next()
-            else -> chromeVisible = !chromeVisible
+            settingsVisible -> settingsVisible = false
+            ui.settings.flow != "paginated" -> chromeVisible = !chromeVisible
+            else -> when (tapAction(x, ui.settings.tapZones)) {
+                TapAction.PREVIOUS -> controller.prev()
+                TapAction.NEXT -> controller.next()
+                TapAction.MENU -> chromeVisible = !chromeVisible
+            }
         }
     }
 
-    // Keep the screen on while reading.
     val view = LocalView.current
-    DisposableEffect(Unit) {
-        view.keepScreenOn = true
+    val keepAwake = ui.settings.keepAwake
+    DisposableEffect(keepAwake) {
+        view.keepScreenOn = keepAwake
         onDispose { view.keepScreenOn = false }
     }
+    LaunchedEffect(ui.settingsLoaded) { if (ui.settingsLoaded) chromeVisible = ui.settings.controlsOnOpen }
+
+    PageKeysEffect(volumeKeys) { forward ->
+        if (ui.toolbar != null) vm.dismissToolbar()
+        if (forward) controller.next() else controller.prev()
+    }
+    BackHandler(enabled = settingsVisible) { settingsVisible = false }
 
     LaunchedEffect(Unit) {
         controller.listener = { event ->
             when (event) {
                 is ReaderEvent.Ready -> ready = true
                 is ReaderEvent.Loaded -> vm.onLoaded(event.toc, event.title)
-                is ReaderEvent.Relocate -> vm.onRelocate(event.cfi, event.fraction, event.chapterTitle)
+                is ReaderEvent.Relocate -> vm.onRelocate(event)
                 is ReaderEvent.Error -> vm.onError(event.message)
                 is ReaderEvent.Tap -> onTap.value(event.x)
                 is ReaderEvent.SearchResults -> vm.onSearchResults(event.label, event.hits)
@@ -123,6 +136,9 @@ fun ReaderScreen(
             vm.consumeMessage()
         }
     }
+
+    // The app can turn dark or light while a book is open.
+    LaunchedEffect(ui.settings.isDark) { if (ui.loaded) controller.applyStyles(ui.settings) }
 
     val resolved = ui.resolved
     LaunchedEffect(ready, resolved, rendererFailed) {
@@ -155,53 +171,58 @@ fun ReaderScreen(
             )
         }
 
-        if (showChrome) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xCC0A0A0A))
-                    .statusBarsPadding()
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = Color.White)
-                }
-                Text(
-                    ui.chapterTitle ?: ui.title ?: "",
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = { searchVisible = true }) {
-                    Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.search_in_book), tint = Color.White)
-                }
-                IconButton(onClick = {
+        val pageText = when {
+            ui.pageLabel != null -> stringResource(R.string.reader_page, ui.pageLabel)
+            ui.location != null && ui.locationTotal != null -> stringResource(R.string.reader_location, ui.location, ui.locationTotal)
+            else -> "${ui.percentage}%"
+        }
+        val positionText = listOfNotNull(
+            "${ui.percentage}%",
+            ui.minutesLeft?.takeIf { it > 0 }?.let {
+                if (it >= 60) stringResource(R.string.reader_hours_left, it / 60, it % 60) else stringResource(R.string.reader_minutes_left, it)
+            },
+        ).joinToString(" · ")
+        if (settingsVisible) {
+            ReaderSettingsPanel(
+                settings = ui.settings,
+                ownLook = ui.bookHasOwnSettings,
+                volumeKeys = volumeKeys,
+                onChange = { updated ->
+                    vm.updateSettings(updated)
+                    controller.applyStyles(updated.resolved(appIsDark))
+                },
+                onOwnLook = vm::setBookHasOwnSettings,
+                onVolumeKeys = onVolumeKeys,
+                onDone = { settingsVisible = false },
+            )
+        } else if (showChrome) {
+            ReaderTopBar(
+                title = ui.title,
+                chapter = ui.chapterTitle,
+                onClose = onBack,
+                onContents = { tocVisible = true },
+                onBookmark = {
+                    vm.addBookmark()
+                    chromeVisible = false
+                },
+                onSearch = { searchVisible = true },
+                onNotes = {
                     vm.loadBookmarks()
                     highlightsVisible = true
-                }) {
-                    Icon(Icons.Filled.FormatQuote, contentDescription = stringResource(R.string.highlights), tint = Color.White)
-                }
-                IconButton(onClick = { tocVisible = true }) {
-                    Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.contents), tint = Color.White)
-                }
-                IconButton(onClick = { settingsVisible = true }) {
-                    Icon(Icons.Filled.TextFields, contentDescription = stringResource(R.string.settings), tint = Color.White)
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .background(Color(0xCC0A0A0A))
-                    .navigationBarsPadding()
-                    .padding(vertical = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("${ui.percentage}%", color = Color.White.copy(alpha = 0.8f))
-            }
+                },
+            )
+            ReaderBottomBar(
+                fraction = ui.fraction,
+                pageText = pageText,
+                percentText = positionText,
+                onSeek = controller::goToFraction,
+                onPrevChapter = controller::prevChapter,
+                onNextChapter = controller::nextChapter,
+                onListen = if (ui.hasAudio) onListen else null,
+                onSettings = { settingsVisible = true },
+            )
+        } else if (ui.loaded) {
+            PageEdges(ui, pageText, positionText, onSurface)
         }
 
         ui.toolbar?.let { target ->
@@ -255,7 +276,7 @@ fun ReaderScreen(
         }
 
         // One-time coach overlay teaching the (invisible) paginated tap zones.
-        if (!rendererFailed && paginated && ui.loaded && ui.showPagingHint) {
+        if (!rendererFailed && paginated && ui.loaded && ui.showPagingHint && ui.settings.tapZones == "sides") {
             PagingHintOverlay(onDismiss = { vm.dismissPagingHint() })
         }
     }
@@ -316,16 +337,6 @@ fun ReaderScreen(
             onDismiss = { highlightsVisible = false },
         )
     }
-    if (settingsVisible) {
-        ReaderSettingsSheet(
-            settings = ui.settings,
-            onChange = { updated ->
-                vm.updateSettings(updated)
-                controller.applyStyles(updated)
-            },
-            onDismiss = { settingsVisible = false },
-        )
-    }
 }
 
 @Composable
@@ -366,17 +377,6 @@ private fun androidx.compose.foundation.layout.RowScope.HintZone(
             modifier = Modifier.padding(horizontal = 8.dp),
         )
     }
-}
-
-@Composable
-private fun androidx.compose.foundation.layout.RowScope.TapZone(weight: Float, onTap: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    Box(
-        modifier = Modifier
-            .weight(weight)
-            .fillMaxHeight()
-            .clickable(interactionSource = interaction, indication = null, onClick = onTap),
-    )
 }
 
 @Composable
